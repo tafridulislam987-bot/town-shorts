@@ -4,10 +4,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import React, { useEffect, useMemo } from "react";
 import {
   ACESFilmicToneMapping,
+  BackSide,
   CanvasTexture,
   CylinderGeometry,
+  FrontSide,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
+  SRGBColorSpace,
 } from "three";
 import { ThreeCanvas } from "@remotion/three";
 import {
@@ -152,63 +156,83 @@ const Character: React.FC<{ frame: number }> = ({ frame }) => {
       }
     }
 
-    // Face decal, curved onto front of cylindrical head
+    // Face decal: curved transparent cartoon-ink patch just outside the front (+Z) of the head
     const head = scene.getObjectByName("Hero_Head");
     if (head) {
       const canvas = document.createElement("canvas");
-      canvas.width = 256;
-      canvas.height = 256;
+      canvas.width = 512;
+      canvas.height = 512;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.clearRect(0, 0, 256, 256);
+        ctx.clearRect(0, 0, 512, 512);
         const ink = STYLE.colors.ink;
-        // eyes
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        // huge white cartoon eyes with bold black outline
         ctx.fillStyle = STYLE.colors.eyeWhite;
         ctx.strokeStyle = ink;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(80, 110, 26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(176, 110, 26, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // pupils
+        ctx.lineWidth = 16;
+        for (const cx of [136, 376]) {
+          ctx.beginPath();
+          ctx.arc(cx, 236, 66, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        // small pupils with a tiny highlight
         ctx.fillStyle = ink;
-        ctx.beginPath();
-        ctx.arc(86, 116, 6, 0, Math.PI * 2);
-        ctx.arc(182, 116, 6, 0, Math.PI * 2);
-        ctx.fill();
-        // eyebrows (arched)
+        for (const cx of [148, 364]) {
+          ctx.beginPath();
+          ctx.arc(cx, 248, 16, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#FFFFFF";
+        for (const cx of [153, 369]) {
+          ctx.beginPath();
+          ctx.arc(cx, 242, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // arched brows
         ctx.strokeStyle = ink;
+        ctx.lineWidth = 20;
+        ctx.beginPath();
+        ctx.moveTo(56, 138);
+        ctx.quadraticCurveTo(136, 92, 216, 132);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(296, 132);
+        ctx.quadraticCurveTo(376, 92, 456, 138);
+        ctx.stroke();
+        // crisp smile
+        ctx.lineWidth = 18;
+        ctx.beginPath();
+        ctx.moveTo(196, 336);
+        ctx.quadraticCurveTo(256, 416, 316, 336);
+        ctx.stroke();
+        // subtle cheek marks
         ctx.lineWidth = 8;
-        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.moveTo(52, 78);
-        ctx.quadraticCurveTo(80, 62, 108, 78);
-        ctx.moveTo(148, 78);
-        ctx.quadraticCurveTo(176, 62, 204, 78);
-        ctx.stroke();
-        // mouth
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(128, 160, 34, 0.2, Math.PI - 0.2);
-        ctx.stroke();
-        // under-eye/cheek lines
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(52, 145);
-        ctx.lineTo(70, 150);
-        ctx.moveTo(186, 150);
-        ctx.lineTo(204, 145);
+        ctx.moveTo(48, 306);
+        ctx.lineTo(68, 320);
+        ctx.moveTo(464, 306);
+        ctx.lineTo(444, 320);
         ctx.stroke();
       }
       const tex = new CanvasTexture(canvas);
+      tex.colorSpace = SRGBColorSpace;
       tex.needsUpdate = true;
-      const geo = new CylinderGeometry(0.505, 0.505, 0.35, 16, 1, true, Math.PI / 2 - 0.5, 1.0);
-      const mat = new MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false });
+      // CylinderGeometry theta 0 is +Z: arc centered on +Z (thetaStart -0.4, length 0.8)
+      // radius 0.515 = head radius 0.50 + 0.015 offset, depthWrite false so it isn't occluded
+      const geo = new CylinderGeometry(0.515, 0.515, 0.4, 24, 1, true, -0.4, 0.8);
+      const mat = new MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: FrontSide,
+        toneMapped: false,
+      });
       const decal = new Mesh(geo, mat);
+      decal.name = "Hero_Face";
+      decal.renderOrder = 2;
       head.add(decal);
     }
   }, [scene]);
@@ -247,50 +271,80 @@ const Prop: React.FC<{ frame: number }> = ({ frame }) => {
 
   const t = frame / 30;
   const bob = Math.sin(t * 2) * 0.02;
-  return <primitive object={scene} position={[0.9, bob, 0.2]} />;
+  return <primitive object={scene} position={[2.05, bob, -1.4]} />;
 };
 
 const CameraController: React.FC = () => {
   const frame = useCurrentFrame();
   const cam = useThree((s) => s.camera);
-  const shotIndex = Math.floor(frame / SHOT_FRAMES);
+  const shots = STYLE.camera.shots;
+  const shotIndex = Math.min(shots.length - 1, Math.floor(frame / SHOT_FRAMES));
   const shotFrame = frame - shotIndex * SHOT_FRAMES;
-  const shotProgress = shotFrame / SHOT_FRAMES;
+  const shotProgress = Math.min(1, Math.max(0, shotFrame / SHOT_FRAMES));
+  const shot = shots[shotIndex];
 
-  const bases = [
-    { x: 0, y: 3.4, z: 12.0 },
-    { x: 0.5, y: 3.3, z: 11.6 },
-    { x: -0.4, y: 3.5, z: 11.8 },
-  ];
-  const base = bases[shotIndex % bases.length];
-
-  const z = base.z - shotProgress * 0.8;
-  cam.position.set(base.x, base.y, z);
-  cam.lookAt(0, 2.4, 0);
+  // Continuous slow push-in: move toward the look target by `push` fraction over the shot
+  const p = shotProgress * shot.push;
+  cam.position.set(
+    shot.from[0] + (shot.look[0] - shot.from[0]) * p,
+    shot.from[1] + (shot.look[1] - shot.from[1]) * p,
+    shot.from[2] + (shot.look[2] - shot.from[2]) * p,
+  );
+  cam.lookAt(shot.look[0], shot.look[1], shot.look[2]);
   return null;
 };
 
 const Sky: React.FC = () => {
   const tex = useMemo(() => {
+    const W = 1024;
+    const H = 1024;
     const c = document.createElement("canvas");
-    c.width = 2;
-    c.height = 512;
+    c.width = W;
+    c.height = H;
     const ctx = c.getContext("2d");
     if (ctx) {
-      const g = ctx.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0, STYLE.colors.skyTwilightTop);
-      g.addColorStop(1, STYLE.colors.skyTwilightHorizon);
+      // Warm-amber-to-navy gradient, zenith navy down to amber horizon
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0.0, STYLE.colors.skyTwilightTop);
+      g.addColorStop(0.3, "#16284E");
+      g.addColorStop(0.4, "#24335C");
+      g.addColorStop(0.455, "#5A4562");
+      g.addColorStop(0.485, STYLE.colors.skyTwilightHorizon);
+      g.addColorStop(0.505, "#C98550");
+      g.addColorStop(0.56, "#7A5148");
+      g.addColorStop(0.7, "#3A3148");
+      g.addColorStop(1.0, "#20263A");
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 2, 512);
+      ctx.fillRect(0, 0, W, H);
+
+      // Faint stars in the upper sky (deterministic)
+      let seed = 1234567;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < STYLE.sky.starCount; i++) {
+        const x = rand() * W;
+        const y = (0.06 + rand() * 0.41) * H;
+        const r = 0.6 + rand() * 0.7;
+        const a = 0.25 + rand() * 0.35;
+        ctx.fillStyle = `rgba(255, 244, 224, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     const t = new CanvasTexture(c);
     t.needsUpdate = true;
+    t.generateMipmaps = false;
+    t.minFilter = LinearFilter;
+    t.magFilter = LinearFilter;
     return t;
   }, []);
   return (
     <mesh>
-      <sphereGeometry args={[60, 32, 32]} />
-      <meshBasicMaterial map={tex} side={2} />
+      <sphereGeometry args={[60, 48, 32]} />
+      <meshBasicMaterial map={tex} side={BackSide} fog={false} toneMapped={false} />
     </mesh>
   );
 };
@@ -348,7 +402,16 @@ export const MainShort: React.FC = () => {
         height={height}
         shadows
         gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: STYLE.lighting.toneMappingExposure }}
-        camera={{ fov: 45, near: 0.1, far: 200, position: [0, 3.4, 12.0] }}
+        camera={{
+          fov: STYLE.camera.fov,
+          near: 0.1,
+          far: 200,
+          position: [
+            STYLE.camera.shots[0].from[0],
+            STYLE.camera.shots[0].from[1],
+            STYLE.camera.shots[0].from[2],
+          ],
+        }}
       >
         <Sky />
         <color attach="background" args={["#142038"]} />

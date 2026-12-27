@@ -21,8 +21,8 @@ export const STYLE = {
     fillLight: "#6A90C8",
     skyDayTop: "#6A90C8",
     skyHorizon: "#FFE0B2",
-    skyTwilightTop: "#142038",
-    skyTwilightHorizon: "#A96844",
+    skyTwilightTop: "#0C1832",
+    skyTwilightHorizon: "#C98550",
     cobble: "#7a7a7a",
     groundGrass: "#6fa36b",
   },
@@ -56,6 +56,21 @@ export const STYLE = {
     toneMappingExposure: 1.05,
     fogNear: 8,
     fogFar: 40,
+  },
+  sky: {
+    starCount: 220,
+  },
+  camera: {
+    fov: 45,
+    // Three shots, 40 frames each. Push-in moves a fraction `push` of the way toward `look`.
+    shots: [
+      // 1. Wide establishing front
+      { from: [0, 3.35, 13.4], look: [0, 2.45, 0], push: 0.085 },
+      // 2. Closer 3/4 medium from the right
+      { from: [2.6, 3.1, 9.9], look: [0, 2.55, 0], push: 0.11 },
+      // 3. Slightly lower hero shot from the left
+      { from: [-1.6, 1.85, 11.2], look: [0, 2.6, 0], push: 0.1 },
+    ],
   },
   captions: {
     words: ["In", "this", "town", "everyone", "smiles", "always"],

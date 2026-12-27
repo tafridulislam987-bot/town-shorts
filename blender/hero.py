@@ -82,11 +82,31 @@ for v in leg_r.data.vertices:
     v.co.z -= 0.725
 leg_r.location.z = 1.45
 
-# Hair (dark brown) on top of head
-hair_top = add_cube("Hero_Hair_Top", (1.0, 0.9, 0.4), (0, 0, 4.0), hair, bevel_w=0.06)
-hair_bangs = add_cube("Hero_Hair_Bangs", (1.0, 0.25, 0.3), (0, -0.35, 3.7), hair, bevel_w=0.06)
-hair_side_l = add_cube("Hero_Hair_SideL", (0.2, 0.6, 0.6), (-0.7, 0, 3.8), hair, bevel_w=0.06)
-hair_side_r = add_cube("Hero_Hair_SideR", (0.2, 0.6, 0.6), (0.7, 0, 3.8), hair, bevel_w=0.06)
+# Hair: one snug dark-brown cap flush on the rounded head dome, plus layered bangs.
+# Head is a cylinder radius 0.5, depth 1.08, center z=3.44 (top 3.98, bevel 0.12).
+def add_sphere(name, radii, loc, matl, segs=32, rings=24):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1.0, location=loc, segments=segs, ring_count=rings)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = radii
+    o.data.materials.append(matl)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.shade_smooth()
+    return o
+
+# Cap: slightly larger than head radius (0.56 vs 0.5), hugs the dome; hidden inside head below z~3.62
+hair_cap = add_sphere("Hero_Hair_Cap", (0.56, 0.56, 0.44), (0, 0, 3.82), hair)
+# Layered bangs sitting over the top forehead (front is -Y in Blender = +Z in glTF)
+hair_bangs_main = add_sphere("Hero_Hair_Bangs", (0.46, 0.15, 0.12), (0, -0.45, 3.74), hair)
+hair_bangs_l = add_sphere("Hero_Hair_Bangs_L", (0.26, 0.13, 0.10), (-0.24, -0.47, 3.69), hair)
+hair_bangs_r = add_sphere("Hero_Hair_Bangs_R", (0.22, 0.13, 0.11), (0.26, -0.46, 3.70), hair)
+
+# Parent hair to the head so it moves with the head turn.
+for o in [hair_cap, hair_bangs_main, hair_bangs_l, hair_bangs_r]:
+    world_loc = o.location.copy()
+    o.parent = head
+    o.matrix_parent_inverse.identity()
+    o.location = world_loc - head.location
 
 # Scarf around neck
 bpy.ops.mesh.primitive_torus_add(major_radius=0.55, minor_radius=0.08, location=(0, 0, 2.85))
