@@ -32,26 +32,31 @@ def add_sphere(name, radius, loc, matl):
     o.data.materials.append(matl)
     return o
 
-def add_cyl(name, radius, depth, loc, matl):
+def add_cyl(name, radius, depth, loc, matl, pivot_top=False):
     bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, location=loc)
     o = bpy.context.active_object
     o.name = name
     o.data.materials.append(matl)
+    if pivot_top:
+        # Move geometry down so the object origin sits at the joint (top).
+        for v in o.data.vertices:
+            v.co.z -= depth / 2.0
     return o
 
-# Torso
-torso = add_cube("Hero_Torso", (0.6, 0.8, 0.35), (0, 1.0, 0), shirt)
+# Blender is Z-up; export_yup converts Z -> glTF Y.
+# Torso: center z=1.0, height 0.8 -> bottom 0.6, top 1.4
+torso = add_cube("Hero_Torso", (0.6, 0.35, 0.8), (0, 0, 1.0), shirt)
 
-# Head
-head = add_sphere("Hero_Head", 0.28, (0, 1.65, 0), skin)
+# Head: on top of torso
+head = add_sphere("Hero_Head", 0.28, (0, 0, 1.68), skin)
 
-# Arms
-arm_l = add_cyl("Hero_Arm_L", 0.08, 0.7, (-0.45, 1.0, 0), skin)
-arm_r = add_cyl("Hero_Arm_R", 0.08, 0.7, (0.45, 1.0, 0), skin)
+# Arms: hang at sides, pivot at shoulder (top)
+arm_l = add_cyl("Hero_Arm_L", 0.08, 0.7, (-0.45, 0, 1.4), skin, pivot_top=True)
+arm_r = add_cyl("Hero_Arm_R", 0.08, 0.7, (0.45, 0, 1.4), skin, pivot_top=True)
 
-# Legs
-leg_l = add_cyl("Hero_Leg_L", 0.1, 0.8, (-0.18, 0.3, 0), pants)
-leg_r = add_cyl("Hero_Leg_R", 0.1, 0.8, (0.18, 0.3, 0), pants)
+# Legs: below torso, pivot at hip, feet on z=0
+leg_l = add_cyl("Hero_Leg_L", 0.1, 0.8, (-0.18, 0, 0.6), pants, pivot_top=True)
+leg_r = add_cyl("Hero_Leg_R", 0.1, 0.8, (0.18, 0, 0.6), pants, pivot_top=True)
 
 # Apply transforms
 for o in bpy.context.scene.objects:

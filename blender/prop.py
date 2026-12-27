@@ -14,15 +14,16 @@ def mat(name, color):
 wood = mat("Wood", (0.55, 0.35, 0.2, 1.0))
 sign = mat("Sign", (0.95, 0.9, 0.3, 1.0))
 
-bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=1.2, location=(0, 0.6, 0))
+# Blender is Z-up; export_yup converts Z -> glTF Y. Pole stands on z=0.
+bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=1.2, location=(0, 0, 0.6))
 pole = bpy.context.active_object
 pole.name = "Prop_Pole"
 pole.data.materials.append(wood)
 
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 1.3, 0))
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.3))
 board = bpy.context.active_object
 board.name = "Prop_Board"
-board.scale = (0.8, 0.4, 0.05)
+board.scale = (0.8, 0.05, 0.4)
 board.data.materials.append(sign)
 
 for o in bpy.context.scene.objects:

@@ -5,6 +5,9 @@ import React, { useEffect, useMemo } from "react";
 import {
   ACESFilmicToneMapping,
   CanvasTexture,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
 } from "three";
 import { ThreeCanvas } from "@remotion/three";
 import {
@@ -36,6 +39,52 @@ const Character: React.FC<{ frame: number }> = ({ frame }) => {
         mesh.receiveShadow = true;
       }
     });
+
+    // Painted face decal, parented to the head so it follows it.
+    const head = scene.getObjectByName("Hero_Head");
+    if (head) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#f2d2b6";
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = "#2b1d12";
+        // eyes
+        ctx.beginPath();
+        ctx.arc(80, 100, 14, 0, Math.PI * 2);
+        ctx.arc(176, 100, 14, 0, Math.PI * 2);
+        ctx.fill();
+        // catchlights
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(74, 94, 4, 0, Math.PI * 2);
+        ctx.arc(170, 94, 4, 0, Math.PI * 2);
+        ctx.fill();
+        // brows
+        ctx.strokeStyle = "#2b1d12";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(60, 78);
+        ctx.lineTo(100, 72);
+        ctx.moveTo(156, 72);
+        ctx.lineTo(196, 78);
+        ctx.stroke();
+        // smile
+        ctx.beginPath();
+        ctx.arc(128, 150, 40, 0.1, Math.PI - 0.1);
+        ctx.stroke();
+      }
+      const tex = new CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      const geo = new PlaneGeometry(0.35, 0.35);
+      const mat = new MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false });
+      const decal = new Mesh(geo, mat);
+      // slightly forward to avoid z-fighting
+      decal.position.set(0, 0, 0.3);
+      head.add(decal);
+    }
   }, [scene]);
 
   const t = frame / 30;
@@ -71,8 +120,8 @@ const Prop: React.FC<{ frame: number }> = ({ frame }) => {
   }, [scene]);
 
   const t = frame / 30;
-  const bob = Math.sin(t * 2) * 0.05;
-  return <primitive object={scene} position={[0.9, 0.4 + bob, 0.2]} />;
+  const bob = Math.sin(t * 2) * 0.02;
+  return <primitive object={scene} position={[0.9, bob, 0.2]} />;
 };
 
 
@@ -96,54 +145,6 @@ const CameraController: React.FC = () => {
   cam.position.set(base.x, base.y, z);
   cam.lookAt(0, 1.3, 0);
   return null;
-};
-
-const FaceDecal: React.FC = () => {
-  const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#f2d2b6";
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = "#2b1d12";
-      // eyes
-      ctx.beginPath();
-      ctx.arc(80, 100, 14, 0, Math.PI * 2);
-      ctx.arc(176, 100, 14, 0, Math.PI * 2);
-      ctx.fill();
-      // catchlights
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(74, 94, 4, 0, Math.PI * 2);
-      ctx.arc(170, 94, 4, 0, Math.PI * 2);
-      ctx.fill();
-      // brows
-      ctx.strokeStyle = "#2b1d12";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(60, 78);
-      ctx.lineTo(100, 72);
-      ctx.moveTo(156, 72);
-      ctx.lineTo(196, 78);
-      ctx.stroke();
-      // smile
-      ctx.beginPath();
-      ctx.arc(128, 150, 40, 0.1, Math.PI - 0.1);
-      ctx.stroke();
-    }
-    const tex = new CanvasTexture(canvas);
-    tex.needsUpdate = true;
-    return tex;
-  }, []);
-
-  return (
-    <mesh position={[0, 1.7, 0.45]}>
-      <planeGeometry args={[0.35, 0.35]} />
-      <meshBasicMaterial map={texture} transparent toneMapped={false} />
-    </mesh>
-  );
 };
 
 export const MainShort: React.FC = () => {
@@ -187,25 +188,121 @@ export const MainShort: React.FC = () => {
 
         <CameraController />
 
-        {/* ground */}
+        {/* ground (grass) */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
           <planeGeometry args={[40, 40]} />
           <meshStandardMaterial color="#6fa36b" />
         </mesh>
 
-        {/* simple town buildings */}
-        <mesh position={[-6, 1, -8]} castShadow receiveShadow>
-          <boxGeometry args={[3, 2, 3]} />
-          <meshStandardMaterial color="#c9b79c" />
+        {/* paved road */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -2]} receiveShadow>
+          <planeGeometry args={[6, 30]} />
+          <meshStandardMaterial color="#5a5a5a" />
         </mesh>
-        <mesh position={[7, 1.5, -10]} castShadow receiveShadow>
-          <boxGeometry args={[4, 3, 4]} />
-          <meshStandardMaterial color="#b8a892" />
+
+        {/* sidewalk left */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-3.5, 0.02, -2]} receiveShadow>
+          <planeGeometry args={[1, 30]} />
+          <meshStandardMaterial color="#b0b0b0" />
+        </mesh>
+        {/* sidewalk right */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.5, 0.02, -2]} receiveShadow>
+          <planeGeometry args={[1, 30]} />
+          <meshStandardMaterial color="#b0b0b0" />
+        </mesh>
+
+        {/* buildings - back row */}
+        <mesh position={[-6, 1.5, -8]} castShadow receiveShadow>
+          <boxGeometry args={[3, 3, 3]} />
+          <meshStandardMaterial color="#e07a5f" />
+        </mesh>
+        <mesh position={[-2, 2, -9]} castShadow receiveShadow>
+          <boxGeometry args={[2.5, 4, 2.5]} />
+          <meshStandardMaterial color="#f2cc8f" />
+        </mesh>
+        <mesh position={[2, 1.5, -8]} castShadow receiveShadow>
+          <boxGeometry args={[3, 3, 3]} />
+          <meshStandardMaterial color="#81b29a" />
+        </mesh>
+        <mesh position={[6, 2.5, -9]} castShadow receiveShadow>
+          <boxGeometry args={[4, 5, 4]} />
+          <meshStandardMaterial color="#3d405b" />
+        </mesh>
+
+        {/* buildings - farther row */}
+        <mesh position={[-5, 1.2, -14]} castShadow receiveShadow>
+          <boxGeometry args={[3, 2.4, 3]} />
+          <meshStandardMaterial color="#a8dadc" />
+        </mesh>
+        <mesh position={[0, 1.8, -15]} castShadow receiveShadow>
+          <boxGeometry args={[4, 3.6, 4]} />
+          <meshStandardMaterial color="#457b9d" />
+        </mesh>
+        <mesh position={[5, 1.2, -14]} castShadow receiveShadow>
+          <boxGeometry args={[3, 2.4, 3]} />
+          <meshStandardMaterial color="#e63946" />
+        </mesh>
+
+        {/* street lamps */}
+        <group position={[-4, 0, -4]}>
+          <mesh position={[0, 1.5, 0]} castShadow>
+            <cylinderGeometry args={[0.05, 0.05, 3, 8]} />
+            <meshStandardMaterial color="#333333" />
+          </mesh>
+          <mesh position={[0, 3.1, 0]}>
+            <sphereGeometry args={[0.15, 8, 8]} />
+            <meshStandardMaterial color="#ffe9c2" emissive="#ffe9c2" emissiveIntensity={0.6} />
+          </mesh>
+        </group>
+        <group position={[4, 0, -4]}>
+          <mesh position={[0, 1.5, 0]} castShadow>
+            <cylinderGeometry args={[0.05, 0.05, 3, 8]} />
+            <meshStandardMaterial color="#333333" />
+          </mesh>
+          <mesh position={[0, 3.1, 0]}>
+            <sphereGeometry args={[0.15, 8, 8]} />
+            <meshStandardMaterial color="#ffe9c2" emissive="#ffe9c2" emissiveIntensity={0.6} />
+          </mesh>
+        </group>
+
+        {/* trees */}
+        <group position={[-7, 0, -3]}>
+          <mesh position={[0, 1, 0]} castShadow>
+            <cylinderGeometry args={[0.1, 0.1, 2, 8]} />
+            <meshStandardMaterial color="#6b4226" />
+          </mesh>
+          <mesh position={[0, 2.5, 0]} castShadow>
+            <sphereGeometry args={[0.9, 8, 8]} />
+            <meshStandardMaterial color="#2d6a4f" />
+          </mesh>
+        </group>
+        <group position={[7, 0, -3]}>
+          <mesh position={[0, 1, 0]} castShadow>
+            <cylinderGeometry args={[0.1, 0.1, 2, 8]} />
+            <meshStandardMaterial color="#6b4226" />
+          </mesh>
+          <mesh position={[0, 2.5, 0]} castShadow>
+            <sphereGeometry args={[0.9, 8, 8]} />
+            <meshStandardMaterial color="#2d6a4f" />
+          </mesh>
+        </group>
+
+        {/* clouds */}
+        <mesh position={[-8, 12, -20]}>
+          <sphereGeometry args={[2, 8, 8]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[0, 13, -22]}>
+          <sphereGeometry args={[2.5, 8, 8]} />
+          <meshStandardMaterial color="#ffffff" />
+        </mesh>
+        <mesh position={[8, 11, -18]}>
+          <sphereGeometry args={[1.8, 8, 8]} />
+          <meshStandardMaterial color="#ffffff" />
         </mesh>
 
         <Character frame={frame} />
         <Prop frame={frame} />
-        <FaceDecal />
 
         <EffectComposer>
           <Bloom luminanceThreshold={0.7} intensity={0.35} />
