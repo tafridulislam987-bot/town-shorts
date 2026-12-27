@@ -74,6 +74,53 @@ def bevel_and_smooth(obj, width, segments=2, weighted=True, angle=40.0):
     smooth_mesh(obj, weighted)
 
 
+def apply_full_face_uv(obj):
+    """Map the whole clothing canvas onto every big face of a block.
+
+    Blender's default cube UVs pack the six faces into one atlas, which stretches
+    a full-canvas painted torso into a random crop. Beveled blocks get a planar
+    projection per dominant face instead, so the front of a torso, arm or leg
+    shows the designed texture exactly once and reads the right way up.
+    """
+    mesh = obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+    uv_layer = mesh.uv_layers.active.data
+    xs = [v.co.x for v in mesh.vertices]
+    ys = [v.co.y for v in mesh.vertices]
+    zs = [v.co.z for v in mesh.vertices]
+    xmin, xmax = min(xs), max(xs)
+    ymin, ymax = min(ys), max(ys)
+    zmin, zmax = min(zs), max(zs)
+    span_x = max(xmax - xmin, 1e-6)
+    span_y = max(ymax - ymin, 1e-6)
+    span_z = max(zmax - zmin, 1e-6)
+
+    for poly in mesh.polygons:
+        nx = abs(poly.normal.x)
+        ny = abs(poly.normal.y)
+        nz = abs(poly.normal.z)
+        for loop_index in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[loop_index].vertex_index].co
+            if ny >= nx and ny >= nz:
+                # Front (-Y) and back (+Y).
+                u = (co.x - xmin) / span_x
+                v = (co.z - zmin) / span_z
+                if poly.normal.y > 0:
+                    u = 1.0 - u
+            elif nx >= ny and nx >= nz:
+                # Left and right sides.
+                u = (co.y - ymin) / span_y
+                v = (co.z - zmin) / span_z
+                if poly.normal.x < 0:
+                    u = 1.0 - u
+            else:
+                # Top and bottom.
+                u = (co.x - xmin) / span_x
+                v = (co.y - ymin) / span_y
+            uv_layer[loop_index].uv = (u, v)
+
+
 def add_box(name, width, depth, height, location, material, bevel=0.07, pivot_top=False):
     """Box with X = width, Y = depth, Z = height. Optional origin at the top face."""
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
@@ -86,6 +133,7 @@ def add_box(name, width, depth, height, location, material, bevel=0.07, pivot_to
             vert.co.z -= height / 2.0
     obj.data.materials.append(material)
     bevel_and_smooth(obj, bevel, 2, weighted=True)
+    apply_full_face_uv(obj)
     obj.location = location
     return obj
 
@@ -166,24 +214,13 @@ def style_hero(prefix, head, torso, arm_l, arm_r, materials):
     hair = materials["hair"]
     red = materials["scarf"]
     maroon = materials["scarf_dark"]
-    add_hair_piece(prefix, "Hair_Cap", (0.76, 0.74, 0.47), (0, 0.02, 4.48), hair, head)
-    add_hair_piece(prefix, "Hair_Tuft_Top", (0.30, 0.32, 0.27), (0.14, 0.02, 4.94), hair, head)
-    add_hair_piece(prefix, "Hair_Tuft_Side", (0.22, 0.26, 0.19), (-0.30, 0.06, 4.85), hair, head)
-    add_hair_piece(prefix, "Hair_Fringe_C", (0.34, 0.20, 0.18), (0.04, -0.65, 4.62), hair, head)
-    add_hair_piece(prefix, "Hair_Fringe_L", (0.36, 0.20, 0.17), (-0.31, -0.61, 4.55), hair, head)
-    add_hair_piece(prefix, "Hair_Fringe_R", (0.33, 0.19, 0.17), (0.39, -0.59, 4.54), hair, head)
+    add_hair_piece(prefix, "Hair_Cap", (0.76, 0.74, 0.45), (0, 0.02, 4.47), hair, head)
+    add_hair_piece(prefix, "Hair_Tuft_Top", (0.26, 0.28, 0.22), (0.12, 0.02, 4.90), hair, head)
+    add_hair_piece(prefix, "Hair_Tuft_Side", (0.18, 0.22, 0.16), (-0.28, 0.06, 4.83), hair, head)
+    add_hair_piece(prefix, "Hair_Fringe_C", (0.34, 0.20, 0.17), (0.04, -0.65, 4.61), hair, head)
+    add_hair_piece(prefix, "Hair_Fringe_L", (0.36, 0.20, 0.16), (-0.31, -0.61, 4.55), hair, head)
+    add_hair_piece(prefix, "Hair_Fringe_R", (0.33, 0.19, 0.16), (0.39, -0.59, 4.54), hair, head)
     add_hair_piece(prefix, "Hair_Fringe_R2", (0.22, 0.17, 0.14), (0.63, -0.46, 4.50), hair, head)
-    for side in (-1, 1):
-        burn = add_box(
-            "{}_{}".format(prefix, "Hair_Sideburn_L" if side < 0 else "Hair_Sideburn_R"),
-            0.10,
-            0.22,
-            0.36,
-            (side * 0.68, -0.28, 4.27),
-            hair,
-            bevel=0.04,
-        )
-        attach(burn, head)
 
     scarf = add_torus("{}_{}".format(prefix, "Scarf"), 0.57, 0.115, (0, 0, 3.50), red)
     attach(scarf, torso)
@@ -226,10 +263,6 @@ def style_scholar(prefix, head, torso, arm_l, arm_r, materials):
     add_hair_piece(prefix, "Hair_Fringe_C", (0.30, 0.18, 0.16), (-0.08, -0.66, 4.61), hair, head)
     add_hair_piece(prefix, "Hair_Fringe_R", (0.29, 0.18, 0.14), (0.27, -0.63, 4.57), hair, head)
     add_hair_piece(prefix, "Hair_Fringe_R2", (0.20, 0.16, 0.13), (0.52, -0.50, 4.50), hair, head)
-    for side, suffix in ((-1, "L"), (1, "R")):
-        burn = add_box("{}_{}".format(prefix, "Hair_Sideburn_" + suffix), 0.10, 0.20, 0.34, (side * 0.68, -0.28, 4.27), hair, bevel=0.04)
-        attach(burn, head)
-
     pin = add_ellipsoid("{}_{}".format(prefix, "Chest_Pin"), (0.075, 0.035, 0.075), (0.20, -0.525, 3.17), gold, segments=14, rings=8)
     attach(pin, torso)
     return {}

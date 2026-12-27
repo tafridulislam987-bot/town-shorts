@@ -70,13 +70,12 @@ const Lighting: React.FC = () => {
         shadow-normalBias={0.035}
       />
 
-      {/* Cool rim from behind-left and violet moonlight from the windows. */}
-      <directionalLight position={[-5, 7, -8]} color={STYLE.colors.coolRim} intensity={2.4} />
-      <directionalLight position={[0, 10, -12]} color={STYLE.colors.moonFill} intensity={1.0} />
-      <directionalLight position={[-7, 5, 7]} color="#7E9BE8" intensity={0.7} />
+      {/* Cool rim from behind-left and a soft cool fill from the left. */}
+      <directionalLight position={[-5, 7, -8]} color={STYLE.colors.coolRim} intensity={2.5} />
+      <directionalLight position={[-7, 5, 7]} color="#7E9BE8" intensity={0.75} />
 
       {/* Soft overhead fill for faces. */}
-      <pointLight position={[0, 7.5, 4.5]} color="#FFCC8A" intensity={28} distance={14} decay={2} />
+      <pointLight position={[0, 7.5, 4.5]} color="#FFCC8A" intensity={20} distance={14} decay={2} />
     </>
   );
 };
@@ -176,6 +175,7 @@ export const MainShort: React.FC = () => {
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur
+            resolutionScale={0.5}
             luminanceThreshold={STYLE.cinematic.bloomThreshold}
             luminanceSmoothing={0.28}
             intensity={STYLE.cinematic.bloomIntensity}

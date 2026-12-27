@@ -172,7 +172,7 @@ const CakeTable: React.FC = () => {
       <Candle x={0.06} z={-0.23} />
       <Candle x={-0.12} z={0.21} height={0.23} />
 
-      <pointLight position={[0.1, 3.25, 0.25]} color="#FFC57A" intensity={6} distance={5.5} decay={2} />
+      <pointLight position={[0.1, 3.25, 0.25]} color="#FFC57A" intensity={3.5} distance={5.5} decay={2} />
     </group>
   );
 };
@@ -323,9 +323,10 @@ const HangingLanterns: React.FC = () => {
             <torusGeometry args={[0.235, 0.026, 8, 24]} />
             <meshStandardMaterial color="#B88940" roughness={0.32} metalness={0.82} />
           </mesh>
-          <pointLight position={[0, -0.05, 0.15]} color="#FFAD5A" intensity={8} distance={10} decay={2} />
         </group>
       ))}
+      {/* One shared warm light for the lantern group keeps the shader light count low. */}
+      <pointLight position={[0.2, 7.4, -1.35]} color="#FFAD5A" intensity={12} distance={14} decay={2} />
     </group>
   );
 };
@@ -340,20 +341,20 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
   const raise = smoothstep(66, 99, frame);
   const flash = smoothstep(96, 102, frame) * (1 - 0.5 * smoothstep(102, 120, frame));
   const bob = Math.sin(t * 2.4) * 0.075;
-  const y = 3.52 + bob + raise * 0.63;
-  const scale = 0.95 + flash * 0.13 + 0.03 * Math.sin(t * 5.2 + 2.0);
+  const y = 3.56 + bob + raise * 0.63;
+  const scale = 0.9 + flash * 0.12 + 0.025 * Math.sin(t * 4.6 + 2.0);
 
   const sparks = useMemo(() => Array.from({ length: 6 }, (_, i) => i), []);
 
   return (
-    <group position={[1.05, y, 1.62]} scale={scale}>
+    <group position={[1.05, y, 1.68]} scale={scale}>
       {/* Soft halo. */}
       <mesh>
-        <sphereGeometry args={[0.68, 28, 20]} />
+        <sphereGeometry args={[0.6, 28, 20]} />
         <meshBasicMaterial
           color="#43CFFF"
           transparent
-          opacity={0.07 + flash * 0.07}
+          opacity={0.06 + flash * 0.06}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}
@@ -362,7 +363,7 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
 
       {/* Swirling water/energy sphere. */}
       <mesh castShadow={false}>
-        <sphereGeometry args={[0.36, 40, 28]} />
+        <sphereGeometry args={[0.32, 40, 28]} />
         <meshStandardMaterial
           map={orbTex}
           emissiveMap={orbTex}
@@ -377,20 +378,18 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       {/* Bright core. */}
       <mesh scale={1 + 0.12 * Math.sin(t * 5.0)}>
-        <sphereGeometry args={[0.16, 20, 14]} />
+        <sphereGeometry args={[0.145, 20, 14]} />
         <meshBasicMaterial color="#DDFBFF" transparent opacity={0.85} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </mesh>
       {/* Glass shell. */}
       <mesh>
-        <sphereGeometry args={[0.45, 32, 22]} />
-        <meshPhysicalMaterial
+        <sphereGeometry args={[0.4, 32, 22]} />
+        <meshStandardMaterial
           color="#55D8FF"
           transparent
-          opacity={0.16 + flash * 0.08}
-          roughness={0.04}
-          metalness={0}
-          clearcoat={1}
-          clearcoatRoughness={0.04}
+          opacity={0.15 + flash * 0.06}
+          roughness={0.05}
+          metalness={0.1}
           emissive="#1E9FFF"
           emissiveIntensity={0.45}
           depthWrite={false}
@@ -400,13 +399,13 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
       {/* Orbiting brass and arcane rings. */}
       <group rotation={[1.05 + Math.sin(t * 0.8) * 0.1, t * 0.9, 0.28]}>
         <mesh>
-          <torusGeometry args={[0.52, 0.016, 8, 52]} />
+          <torusGeometry args={[0.46, 0.015, 8, 52]} />
           <meshBasicMaterial color="#FFD27A" toneMapped={false} />
         </mesh>
       </group>
       <group rotation={[-0.55, -t * 0.7, 1.0 + Math.cos(t * 0.7) * 0.1]}>
         <mesh>
-          <torusGeometry args={[0.6, 0.011, 8, 52]} />
+          <torusGeometry args={[0.52, 0.011, 8, 52]} />
           <meshBasicMaterial color="#81ECFF" transparent opacity={0.9} toneMapped={false} />
         </mesh>
       </group>
@@ -414,7 +413,7 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
       {/* Tiny shards that orbit faster when the magic wakes up. */}
       {sparks.map((i) => {
         const angle = t * (0.9 + flash * 1.3) + (i * Math.PI * 2) / sparks.length;
-        const radius = 0.58 + 0.06 * Math.sin(t * 2.2 + i);
+        const radius = 0.5 + 0.05 * Math.sin(t * 2.2 + i);
         const py = 0.2 * Math.sin(t * 1.7 + i * 1.9);
         return (
           <mesh
@@ -423,13 +422,13 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
             rotation={[0, angle * 1.4, 0.3]}
             scale={[0.55, 1.1, 0.55]}
           >
-            <octahedronGeometry args={[0.055, 0]} />
+            <octahedronGeometry args={[0.048, 0]} />
             <meshBasicMaterial color={i % 2 === 0 ? "#FFE2A0" : "#7FEAFF"} toneMapped={false} />
           </mesh>
         );
       })}
 
-      <pointLight color="#58D8FF" intensity={5 + flash * 17} distance={9} decay={2} />
+      <pointLight color="#58D8FF" intensity={3 + flash * 7} distance={9} decay={2} />
     </group>
   );
 };
@@ -619,7 +618,7 @@ const CrystalCluster: React.FC<{ frame: number }> = ({ frame }) => {
       <mesh position={[-1.2, 3.05 + Math.sin(t * 1.6 + 1.4) * 0.14, 0.2]} rotation={[0.5, -t * 0.45, -0.6]} scale={[0.16, 0.46, 0.16]} material={materials[1]}>
         <octahedronGeometry args={[0.62, 0]} />
       </mesh>
-      <pointLight position={[0.2, 2.35, 0.8]} color="#4FC6FF" intensity={26 + flash * 14} distance={9} decay={2} />
+      <pointLight position={[0.2, 2.35, 0.8]} color="#4FC6FF" intensity={18 + flash * 8} distance={9} decay={2} />
     </group>
   );
 };

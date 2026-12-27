@@ -88,6 +88,24 @@ const Dais: React.FC = () => {
         <meshStandardMaterial color={gold} metalness={0.85} roughness={0.3} />
       </mesh>
 
+      {/* Two ceremonial plinths lift the wizard and knight into the wide shot. */}
+      {[-2.55, 2.55].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 0.73, -4.85]} castShadow receiveShadow>
+            <boxGeometry args={[1.15, 0.5, 1.15]} />
+            <meshStandardMaterial color="#2E3854" roughness={0.55} metalness={0.2} />
+          </mesh>
+          <mesh position={[x, 1.0, -4.85]}>
+            <boxGeometry args={[1.27, 0.06, 1.27]} />
+            <meshStandardMaterial color={gold} roughness={0.3} metalness={0.85} />
+          </mesh>
+          <mesh position={[x, 0.76, -4.85]}>
+            <boxGeometry args={[1.18, 0.08, 1.18]} />
+            <meshStandardMaterial color="#8F6D35" roughness={0.35} metalness={0.78} />
+          </mesh>
+        </group>
+      ))}
+
       {/* Thin crimson runner down the middle of the steps. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.325, -3.9]} receiveShadow>
         <planeGeometry args={[1.7, 0.51]} />
@@ -228,7 +246,6 @@ const Column: React.FC<{ x: number; z: number; torch?: boolean }> = ({ x, z, tor
             <sphereGeometry args={[0.2, 14, 10]} />
             <meshBasicMaterial color="#FFF0B5" toneMapped={false} />
           </mesh>
-          <pointLight position={[x, 6.9, z + 1.3]} color="#FF9D4D" intensity={60} distance={18} decay={2} />
         </group>
       ) : null}
     </group>
@@ -451,17 +468,17 @@ const LEAF_PALETTE = [
 ];
 
 const makeCanopy = (): THREE.InstancedMesh => {
-  const rng = mulberry32(20261227);
-  const geometry = makeLeafGeometry();
-  const material = new THREE.MeshStandardMaterial({
+      const rng = mulberry32(20261227);
+    const geometry = makeLeafGeometry();
+    const material = new THREE.MeshStandardMaterial({
     color: "#ffffff",
     roughness: 0.6,
     metalness: 0.02,
     side: THREE.DoubleSide,
     emissive: "#5A1208",
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.15,
   });
-  const count = 560;
+  const count = 500;
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
@@ -487,7 +504,7 @@ const makeCanopy = (): THREE.InstancedMesh => {
   }
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.castShadow = true;
+  mesh.castShadow = false;
   mesh.frustumCulled = false;
   return mesh;
 };
@@ -497,7 +514,7 @@ const FallingLeaves: React.FC<{ frame: number; geometry: THREE.ShapeGeometry }> 
   const leaves = useMemo(() => {
     const rng = mulberry32(8888);
     const colors = ["#C32819", "#E65220", "#F1872E", "#FFB543", "#9A1713"];
-    return Array.from({ length: 16 }, (_, i) => ({
+    return Array.from({ length: 12 }, (_, i) => ({
       id: i,
       x: (rng() * 2 - 1) * 4.1,
       z: -5.9 + rng() * 3.3,
@@ -629,7 +646,7 @@ const EnchantedTree: React.FC = () => {
       </points>
 
       {/* Warm glow coming up through the leaves. */}
-      <pointLight position={[0, 8.1, -5.9]} color="#FF9A45" intensity={48} distance={13} decay={2} />
+      <pointLight position={[0, 7.3, -5.3]} color="#FF9A45" intensity={18} distance={12} decay={2} />
     </group>
   );
 };
