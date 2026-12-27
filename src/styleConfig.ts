@@ -1,83 +1,72 @@
-// Shared visual style values for all "In This Town" Shorts.
-// Derived from the reference Style Spec. Keep in sync with STYLE_SPEC.md.
+// Shared look for "Midnight Academy" Roblox-style shorts.
+// Values come from the supplied Roblox reference images. Keep in sync with STYLE_SPEC.md.
+
+export const FPS = 30;
+export const DURATION_FRAMES = 120;
 
 export const STYLE = {
+  title: "Midnight Academy",
   colors: {
-    skin: "#EAE6E1",
-    skinAlt: "#E6BA96",
-    hairDarkBrown: "#2E241E",
-    hairCharcoal: "#3A414A",
-    scarfCrimson: "#B82924",
-    scarfMaroon: "#5C1414",
-    jacketCobalt: "#2B6BB0",
-    jacketLapel: "#4A8AD4",
-    teeWhite: "#EDEAE4",
-    pantsDark: "#2C2E35",
-    gold: "#D8A438",
-    ink: "#111111",
-    eyeWhite: "#FFFFFF",
-    windowGlow: "#FFC875",
-    keyLight: "#FFE0B2",
-    fillLight: "#6A90C8",
-    skyDayTop: "#6A90C8",
-    skyHorizon: "#FFE0B2",
-    skyTwilightTop: "#0C1832",
-    skyTwilightHorizon: "#C98550",
-    cobble: "#7a7a7a",
-    groundGrass: "#6fa36b",
+    ink: "#17110F",
+    gold: "#D9A84A",
+    goldBright: "#FFD47A",
+    goldDim: "#9A7332",
+    warmKey: "#FFD9A6",
+    coolRim: "#78A8FF",
+    moonFill: "#8E86FF",
+    neonCyan: "#4FD8FF",
+    neonBlue: "#2E7CFF",
+    amber: "#FFB45C",
+    floorDark: "#0B1020",
+    wallNavy: "#17223C",
+    stone: "#2A3450",
+    woodDark: "#3A2418",
+    vignette: "#05070F",
   },
-  roughness: {
-    skin: 0.55,
-    clothMin: 0.5,
-    clothMax: 0.65,
-    metalMin: 0.18,
-    metalMax: 0.28,
-  },
-  metalness: {
-    cloth: 0.0,
-    metal: 0.88,
-  },
-  character: {
-    head: { width: 1.0, height: 1.08 },
-    torso: { w: 1.4, h: 1.45, d: 0.72, bevel: 0.04 },
-    arm: { w: 0.62, h: 1.45, d: 0.62 },
-    leg: { w: 0.64, h: 1.45, d: 0.68 },
-    bevel: 0.04,
-  },
-  lighting: {
-    keyColor: "#FFE0B2",
-    keyIntensity: 1.2,
+  cinematic: {
+    exposure: 1.12,
+    bloomThreshold: 0.7,
+    bloomIntensity: 0.58,
+    bloomRadius: 0.72,
+    vignetteDarkness: 0.68,
+    fogColor: "#0A1024",
+    fogNear: 20,
+    fogFar: 52,
     shadowMap: 1024,
-    fillColor: "#6A90C8",
-    fillIntensity: 0.9,
-    rimIntensity: 1.4,
-    hemisphereIntensity: 0.75,
-    frontFillIntensity: 0.85,
-    toneMappingExposure: 1.05,
-    fogNear: 8,
-    fogFar: 40,
-  },
-  sky: {
-    starCount: 220,
   },
   camera: {
-    fov: 45,
-    // Three shots, 40 frames each. Push-in moves a fraction `push` of the way toward `look`.
+    // Three 40-frame shots. `push` is the fraction of the distance to `look` that the camera travels.
     shots: [
-      // 1. Wide establishing front
-      { from: [0, 3.35, 13.4], look: [0, 2.45, 0], push: 0.085 },
-      // 2. Closer 3/4 medium from the right
-      { from: [2.6, 3.1, 9.9], look: [0, 2.55, 0], push: 0.11 },
-      // 3. Slightly lower hero shot from the left
-      { from: [-1.6, 1.85, 11.2], look: [0, 2.6, 0], push: 0.1 },
+      {
+        name: "wide-establishing",
+        from: [0.35, 3.6, 14.9] as [number, number, number],
+        look: [0, 3.3, -1.0] as [number, number, number],
+        push: 0.055,
+        fov: 38,
+      },
+      {
+        name: "medium-three-quarter",
+        from: [3.25, 3.35, 9.7] as [number, number, number],
+        look: [-0.1, 3.2, 0.55] as [number, number, number],
+        push: 0.11,
+        fov: 37,
+      },
+      {
+        name: "low-hero",
+        from: [-1.95, 2.72, 10.05] as [number, number, number],
+        look: [0.12, 3.08, 0.75] as [number, number, number],
+        push: 0.105,
+        fov: 36,
+      },
     ],
   },
   captions: {
-    words: ["In", "this", "town", "everyone", "smiles", "always"],
+    words: ["Every", "midnight", "the", "academy", "comes", "alive"],
     wordStartFrames: [0, 20, 40, 60, 80, 100],
-    font: "Poppins, Fredoka, Nunito, sans-serif",
-    fontSize: 100,
-    strokePx: 20,
-    positionTopPercent: 62,
+    font: "Poppins, 'Arial Black', sans-serif",
+    fontSize: 104,
+    strokePx: 18,
+    positionTopPercent: 63.5,
+    maxWidthPercent: 88,
   },
 } as const;
