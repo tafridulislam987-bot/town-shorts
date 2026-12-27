@@ -1,0 +1,77 @@
+name: Render Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: "Remotion composition ID"
+        required: false
+        default: "MainShort"
+      scale:
+        description: "0.5 for fast preview, 1 for full 1080x1920"
+        required: false
+        default: "0.5"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "blender/**"
+      - "public/**"
+      - "package.json"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg, browser deps, and Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+          if ls blender/*.py >/dev/null 2>&1; then
+            sudo apt-get install -y blender
+          fi
+
+      - name: Generate .glb models with Blender
+        run: |
+          shopt -s nullglob
+          mkdir -p public/models
+          for script in blender/*.py; do
+            echo "Running $script..."
+            blender --background --python "$script"
+          done
+
+      - name: Install project packages
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Render Remotion + Three.js video
+        run: |
+          mkdir -p out
+          COMP="${{ github.event.inputs.composition || 'MainShort' }}"
+          SCALE="${{ github.event.inputs.scale || '0.5' }}"
+          npx remotion render "$COMP" out/final.mp4 \
+            --gl=swiftshader \
+            --concurrency=1 \
+            --scale="$SCALE" \
+            --codec=h264
+
+      - name: Upload finished MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-short
+          path: out/final.mp4
+          retention-days: 7
