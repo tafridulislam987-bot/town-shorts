@@ -258,15 +258,15 @@ const CameraController: React.FC = () => {
   const shotProgress = shotFrame / SHOT_FRAMES;
 
   const bases = [
-    { x: 0, y: 2.0, z: 4.6 },
-    { x: 0.4, y: 1.9, z: 4.2 },
-    { x: -0.3, y: 2.1, z: 4.4 },
+    { x: 0, y: 3.4, z: 12.0 },
+    { x: 0.5, y: 3.3, z: 11.6 },
+    { x: -0.4, y: 3.5, z: 11.8 },
   ];
   const base = bases[shotIndex % bases.length];
 
-  const z = base.z - shotProgress * 0.6;
+  const z = base.z - shotProgress * 0.8;
   cam.position.set(base.x, base.y, z);
-  cam.lookAt(0, 1.7, 0);
+  cam.lookAt(0, 2.4, 0);
   return null;
 };
 
@@ -342,19 +342,24 @@ export const MainShort: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#142038" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap');`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap');`}</style>
       <ThreeCanvas
         width={width}
         height={height}
         shadows
         gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: STYLE.lighting.toneMappingExposure }}
-        camera={{ fov: 45, near: 0.1, far: 200, position: [0, 2.0, 4.6] }}
+        camera={{ fov: 45, near: 0.1, far: 200, position: [0, 3.4, 12.0] }}
       >
         <Sky />
         <color attach="background" args={["#142038"]} />
         <fog attach="fog" args={["#1a2a48", STYLE.lighting.fogNear, STYLE.lighting.fogFar]} />
 
-        <ambientLight intensity={0.25} color={STYLE.colors.fillLight} />
+        <ambientLight intensity={0.3} color={STYLE.colors.fillLight} />
+        <hemisphereLight
+          color={STYLE.colors.fillLight}
+          groundColor={STYLE.colors.cobble}
+          intensity={STYLE.lighting.hemisphereIntensity}
+        />
         <directionalLight
           position={[5, 8, 4]}
           color={STYLE.colors.keyLight}
@@ -364,6 +369,7 @@ export const MainShort: React.FC = () => {
           shadow-mapSize-height={STYLE.lighting.shadowMap}
         />
         <pointLight position={[-4, 3, -2]} color={STYLE.colors.fillLight} intensity={STYLE.lighting.fillIntensity} />
+        <pointLight position={[0, 2.4, 4.5]} color={STYLE.colors.fillLight} intensity={STYLE.lighting.frontFillIntensity} />
         <spotLight position={[0, 3, -6]} color="#ffffff" intensity={STYLE.lighting.rimIntensity} angle={0.6} penumbra={0.5} />
 
         <CameraController />
@@ -401,29 +407,29 @@ export const MainShort: React.FC = () => {
         </mesh>
 
         {/* buildings */}
-        <Building position={[-7, 1.5, -9]} size={[3, 3, 3]} color="#8b5a3c" />
-        <Building position={[-3, 2, -10]} size={[2.6, 4, 2.6]} color="#a0623a" />
-        <Building position={[2, 1.5, -9]} size={[3, 3, 3]} color="#7a4a2c" />
-        <Building position={[7, 2.5, -11]} size={[4, 5, 4]} color="#6b3f24" />
-        <Building position={[-5, 1.2, -15]} size={[3, 2.4, 3]} color="#9c6a44" />
+        <Building position={[-4.5, 1.5, -9]} size={[3, 3, 3]} color="#8b5a3c" />
+        <Building position={[-2.5, 2, -10]} size={[2.6, 4, 2.6]} color="#a0623a" />
+        <Building position={[2.5, 1.5, -9]} size={[3, 3, 3]} color="#7a4a2c" />
+        <Building position={[4.5, 2.5, -11]} size={[4, 5, 4]} color="#6b3f24" />
+        <Building position={[-3.5, 1.2, -15]} size={[3, 2.4, 3]} color="#9c6a44" />
         <Building position={[0, 1.8, -16]} size={[4, 3.6, 4]} color="#8a5530" />
-        <Building position={[5, 1.2, -15]} size={[3, 2.4, 3]} color="#7a4a2c" />
+        <Building position={[3.5, 1.2, -15]} size={[3, 2.4, 3]} color="#7a4a2c" />
 
         {/* foreground framing pillars */}
-        <mesh position={[-3.8, 1.2, 0.5]} castShadow>
+        <mesh position={[-2.5, 1.2, 0.5]} castShadow>
           <boxGeometry args={[0.4, 2.4, 0.4]} />
           <meshStandardMaterial color="#4a3a2a" roughness={0.7} />
         </mesh>
-        <mesh position={[3.8, 1.2, 0.5]} castShadow>
+        <mesh position={[2.5, 1.2, 0.5]} castShadow>
           <boxGeometry args={[0.4, 2.4, 0.4]} />
           <meshStandardMaterial color="#4a3a2a" roughness={0.7} />
         </mesh>
         {/* foliage hints */}
-        <mesh position={[-3.8, 2.6, 0.5]} castShadow>
+        <mesh position={[-2.5, 2.6, 0.5]} castShadow>
           <sphereGeometry args={[0.7, 8, 8]} />
           <meshStandardMaterial color="#2d6a4f" roughness={0.8} />
         </mesh>
-        <mesh position={[3.8, 2.6, 0.5]} castShadow>
+        <mesh position={[2.5, 2.6, 0.5]} castShadow>
           <sphereGeometry args={[0.7, 8, 8]} />
           <meshStandardMaterial color="#2d6a4f" roughness={0.8} />
         </mesh>
@@ -474,7 +480,7 @@ export const MainShort: React.FC = () => {
           style={{
             color: "#FFFFFF",
             fontSize: STYLE.captions.fontSize,
-            fontWeight: 800,
+            fontWeight: 900,
             fontFamily: STYLE.captions.font,
             WebkitTextStroke: `${STYLE.captions.strokePx}px #000000`,
             paintOrder: "stroke fill",
