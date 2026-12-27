@@ -22,6 +22,7 @@ Defined in `blender/roblox_characters.py` (units: 1 = one stud-style block step)
 - Bevels: 0.07 on blocks, 2 segments, weighted normals. Not soft toy shapes. Edges stay crisp.
 - Rig names: `<Name>_Head`, `<Name>_Torso`, `<Name>_Arm_L`, `<Name>_Arm_R`, `<Name>_Leg_L`, `<Name>_Leg_R`. Limb origins sit at the joint. Hair, hats, crowns, capes and scarves are parented to the right part.
 - Front is Blender -Y, which becomes +Z after the +Y-up GLB export.
+- Every block gets a full-canvas planar UV projection per dominant face (`apply_full_face_uv`), with V flipped. This is required: Blender's default cube UV atlas crops the painted canvas, and the glTF/WebGL path samples V from the top, so V must be inverted in Blender for clothing to read upright.
 
 ## 3. Faces & Clothing
 
@@ -35,10 +36,10 @@ Defined in `blender/roblox_characters.py` (units: 1 = one stud-style block step)
 
 - **Floor:** dark polished navy marble with an inlaid brass 8-point compass star, concentric rings, rune ticks, and raised 3D metal rings at radius 1.5, 4.7 and 6.7.
 - **Back wall:** navy stone masonry, three tall gothic arch windows with painted starry skies and moons, bronze mullions, fluted columns with gold bands and wall torches, crimson and teal banners, two bookcases with instanced colored books.
-- **Dais:** 14.6-wide stone platform at y = 0.48 with two broad steps, gold nosing and crimson step runner.
-- **Enchanted autumn tree:** round stone planter, branching trunk, 560 instanced maple leaves in 12 crimson-to-amber shades across nine canopy clusters, 64 warm fairy-light points, 16 drifting leaves, warm canopy glow.
+- **Dais:** 14.6-wide stone platform at y = 0.48 with two broad steps, gold nosing, crimson step runner and two stone/gold plinths (top at y = 1.03) for the wizard and knight.
+- **Enchanted autumn tree:** round stone planter, branching trunk, 500 instanced maple leaves in 12 crimson-to-amber shades across nine canopy clusters, 64 warm fairy-light points, 12 drifting leaves, warm canopy glow. Leaves do not cast shadows.
 - **Props:** two-tier turquoise/blush birthday cake with 14+9 frosting drips, 7 cherries and 5 lit candles on a brass pedestal table (left foreground); three oversized gold-banded books with a bookmark (right foreground); three brass cage lanterns; three floating letter bubbles A/B/C; five floating candles; two floating books; background crystal cluster; 274 dust and magic motes.
-- **Hero spell orb:** 0.36-radius swirling cyan sphere with bright core, glass shell, soft halo, two counter-rotating rings, six orbiting shards and a cyan point light. It rises with the hero's hand from frame 66 and flares at frame 96–102 on the word "alive".
+- **Hero spell orb:** 0.32-radius swirling cyan sphere at (1.18, 3.56, 1.72) with bright core, glass shell, soft halo, two counter-rotating rings, six orbiting shards and a cyan point light. It rises 0.63 with the hero's hand from frame 66 and flares at frame 96–102 on the word "alive".
 - **Fog:** `#0A1024`, near 20, far 52. Windows and sky glows have fog disabled.
 
 ## 5. Cast Blocking
@@ -48,28 +49,27 @@ Defined in `blender/roblox_characters.py` (units: 1 = one stud-style block step)
 | Hero | 0, 0, 0.9 | 0.90 | centre, raises right arm toward orb |
 | Mage | -1.52, 0, 0.05 | 0.86 | left of hero, claps after frame 86 |
 | Scholar | 1.55, 0, 0.15 | 0.86 | right of hero, floating open book with turning page |
-| Wizard | -2.62, 0.48, -4.8 | 0.88 | on the dais, raises hand |
-| Knight | 2.55, 0.48, -4.85 | 0.90 | on the dais, victory arms |
-| Noob | 2.35, 0, 1.45 | 0.74 | foreground right, waves |
+| Wizard | -2.62, 1.03, -4.8 | 0.88 | on a plinth, raises hand |
+| Knight | 2.55, 1.03, -4.85 | 0.90 | on a plinth, victory arms |
+| Noob | 1.0, 0.48, -4.15 | 0.95 | dais centre, peeks between hero and scholar, waves |
 
 ## 6. Lighting & Post
 
-- Tone mapping: ACES Filmic, exposure 1.12.
+- Tone mapping: ACES Filmic, exposure 1.1.
 - Warm key directional `#FFD9A6`, intensity 2.35, from (5.5, 10, 9), 1024 shadow map.
-- Cool rim directional `#78A8FF`, intensity 2.4, from (-5, 7, -8).
-- Window moonlight directional `#8E86FF`, intensity 1.0, from (0, 10, -12).
-- Cool front-left fill directional `#7E9BE8`, intensity 0.7.
+- Cool rim directional `#78A8FF`, intensity 2.5, from (-5, 7, -8).
+- Cool front-left fill directional `#7E9BE8`, intensity 0.75, from (-7, 5, 7).
 - Ambient `#5F72B4` at 0.42; hemisphere sky `#A6C4FF` / ground `#5A3B2B` at 0.72.
-- Point lights: overhead warm fill 28; lanterns 8 each; cake 6; orb 5 (+17 at flash); crystals 26 (+14); tree canopy 48; wall torches 60 each.
-- Post: mipmap Bloom threshold 0.7, intensity 0.58, radius 0.72; Vignette offset 0.28, darkness 0.68. No grain, no depth-of-field blur.
+- Point lights (six total, to control software-render cost): overhead warm fill 20; shared lantern glow 12; cake 3.5; orb 1.4 (+5.5 at flash); crystals 18 (+8 at flash); tree canopy 18. Wall torches use emissive flames only.
+- Post: mipmap Bloom at half resolution, threshold 0.72, intensity 0.5, radius 0.7; Vignette offset 0.28, darkness 0.68. No grain, no depth-of-field blur.
 
 ## 7. Camera
 
 Three shots, 40 frames each, linear slow push toward `look`:
 
-1. **wide-establishing** (frames 0–39): fov 38, from (0.35, 3.6, 14.9) to look (0, 3.3, -1.0), push 5.5%.
-2. **medium-three-quarter** (frames 40–79): fov 37, from (3.25, 3.35, 9.7) to look (-0.1, 3.2, 0.55), push 11%.
-3. **low-hero** (frames 80–119): fov 36, from (-1.95, 2.72, 10.05) to look (0.12, 3.08, 0.75), push 10.5%.
+1. **wide-establishing** (frames 0–39): fov 38, from (0.3, 3.65, 15.7) to look (0, 3.35, -1.0), push 5.5%.
+2. **medium-three-quarter** (frames 40–79): fov 37, from (3.55, 3.4, 10.6) to look (-0.05, 3.25, 0.5), push 11%.
+3. **low-hero** (frames 80–119): fov 36.5, from (-2.05, 2.72, 10.35) to look (0.22, 3.1, 0.75), push 10.5%.
 
 ## 8. Captions
 

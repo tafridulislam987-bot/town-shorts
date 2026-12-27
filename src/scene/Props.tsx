@@ -347,7 +347,7 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
   const sparks = useMemo(() => Array.from({ length: 6 }, (_, i) => i), []);
 
   return (
-    <group position={[1.05, y, 1.68]} scale={scale}>
+    <group position={[1.18, y, 1.72]} scale={scale}>
       {/* Soft halo. */}
       <mesh>
         <sphereGeometry args={[0.6, 28, 20]} />
@@ -428,7 +428,7 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
         );
       })}
 
-      <pointLight color="#58D8FF" intensity={3 + flash * 7} distance={9} decay={2} />
+      <pointLight color="#58D8FF" intensity={1.4 + flash * 5.5} distance={9} decay={2} />
     </group>
   );
 };

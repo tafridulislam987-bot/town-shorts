@@ -84,9 +84,9 @@ const ACTORS: ActorDef[] = [
     prefix: "Noob",
     file: "models/noob.glb",
     face: "noob",
-    position: [2.72, 0, 1.85],
-    rotationY: -0.38,
-    scale: 0.78,
+    position: [1.0, 0.48, -4.15],
+    rotationY: -0.2,
+    scale: 0.95,
     phase: 5.0,
   },
 ];

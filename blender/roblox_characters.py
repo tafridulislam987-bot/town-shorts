@@ -105,19 +105,19 @@ def apply_full_face_uv(obj):
             if ny >= nx and ny >= nz:
                 # Front (-Y) and back (+Y).
                 u = (co.x - xmin) / span_x
-                v = (co.z - zmin) / span_z
+                v = 1.0 - (co.z - zmin) / span_z
                 if poly.normal.y > 0:
                     u = 1.0 - u
             elif nx >= ny and nx >= nz:
                 # Left and right sides.
                 u = (co.y - ymin) / span_y
-                v = (co.z - zmin) / span_z
+                v = 1.0 - (co.z - zmin) / span_z
                 if poly.normal.x < 0:
                     u = 1.0 - u
             else:
                 # Top and bottom.
                 u = (co.x - xmin) / span_x
-                v = (co.y - ymin) / span_y
+                v = 1.0 - (co.y - ymin) / span_y
             uv_layer[loop_index].uv = (u, v)
 
 
