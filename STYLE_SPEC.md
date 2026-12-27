@@ -34,12 +34,12 @@ Defined in `blender/roblox_characters.py` (units: 1 = one stud-style block step)
 
 ## 4. Midnight Academy Set
 
-- **Floor:** dark polished navy marble with an inlaid brass 8-point compass star, concentric rings, rune ticks, and raised 3D metal rings at radius 1.5, 4.7 and 6.7.
+- **Floor:** dark polished navy marble with an inlaid brass 8-point compass star (rotated 22.5° so no point aims at the viewer), concentric rings, rune ticks, and raised 3D metal rings at radius 1.5, 4.7 and 6.7.
 - **Back wall:** navy stone masonry, three tall gothic arch windows with painted starry skies and moons, bronze mullions, fluted columns with gold bands and wall torches, crimson and teal banners, two bookcases with instanced colored books.
 - **Dais:** 14.6-wide stone platform at y = 0.48 with two broad steps, gold nosing, crimson step runner and two stone/gold plinths (top at y = 1.03) for the wizard and knight.
 - **Enchanted autumn tree:** round stone planter, branching trunk, 500 instanced maple leaves in 12 crimson-to-amber shades across nine canopy clusters, 64 warm fairy-light points, 12 drifting leaves, warm canopy glow. Leaves do not cast shadows.
 - **Props:** two-tier turquoise/blush birthday cake with 14+9 frosting drips, 7 cherries and 5 lit candles on a brass pedestal table (left foreground); three oversized gold-banded books with a bookmark (right foreground); three brass cage lanterns; three floating letter bubbles A/B/C; five floating candles; two floating books; background crystal cluster; 274 dust and magic motes.
-- **Hero spell orb:** 0.32-radius swirling cyan sphere at (1.18, 3.56, 1.72) with bright core, glass shell, soft halo, two counter-rotating rings, six orbiting shards and a cyan point light. It rises 0.63 with the hero's hand from frame 66 and flares at frame 96–102 on the word "alive".
+- **Hero spell orb:** 0.32-radius swirling cyan sphere at (1.18, 3.38, 1.72) with bright core, glass shell, soft halo, two counter-rotating rings, six orbiting shards and a cyan point light. It rises 0.72 with the hero's hand from frame 66 and flares at frame 96–102 on the word "alive".
 - **Fog:** `#0A1024`, near 20, far 52. Windows and sky glows have fog disabled.
 
 ## 5. Cast Blocking
@@ -60,7 +60,7 @@ Defined in `blender/roblox_characters.py` (units: 1 = one stud-style block step)
 - Cool rim directional `#78A8FF`, intensity 2.5, from (-5, 7, -8).
 - Cool front-left fill directional `#7E9BE8`, intensity 0.75, from (-7, 5, 7).
 - Ambient `#5F72B4` at 0.42; hemisphere sky `#A6C4FF` / ground `#5A3B2B` at 0.72.
-- Point lights (six total, to control software-render cost): overhead warm fill 20; shared lantern glow 12; cake 3.5; orb 1.4 (+5.5 at flash); crystals 18 (+8 at flash); tree canopy 18. Wall torches use emissive flames only.
+- Point lights (six total, to control software-render cost): overhead warm fill 20; shared lantern glow 12; cake 3.5; orb 1.1 (+4.8 at flash); crystals 18 (+8 at flash); tree canopy 18. Wall torches use emissive flames only.
 - Post: mipmap Bloom at half resolution, threshold 0.72, intensity 0.5, radius 0.7; Vignette offset 0.28, darkness 0.68. No grain, no depth-of-field blur.
 
 ## 7. Camera

@@ -28,7 +28,7 @@ const Floor: React.FC = () => {
       </mesh>
 
       {/* Large polished compass medallion at the heart of the hall. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -0.75]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 8]} position={[0, 0.02, -0.75]} receiveShadow>
         <circleGeometry args={[7.15, 96]} />
         <meshStandardMaterial map={floorTex} roughness={0.3} metalness={0.45} />
       </mesh>

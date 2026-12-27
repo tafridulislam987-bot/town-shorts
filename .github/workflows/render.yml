@@ -10,7 +10,7 @@ on:
       scale:
         description: "0.5 for fast preview, 1 for full 1080x1920"
         required: false
-        default: "0.5"
+        default: "1"
   push:
     branches: [main]
     paths:
@@ -63,7 +63,7 @@ jobs:
         run: |
           mkdir -p out
           COMP="${{ github.event.inputs.composition || 'MainShort' }}"
-          SCALE="${{ github.event.inputs.scale || '0.5' }}"
+          SCALE="${{ github.event.inputs.scale || '1' }}"
           npx remotion render "$COMP" out/final.mp4 \
             --gl=swangle \
             --concurrency=2 \

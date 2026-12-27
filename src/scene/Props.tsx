@@ -340,8 +340,8 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
   const orbTex = useMemo(() => makeOrbTexture(), []);
   const raise = smoothstep(66, 99, frame);
   const flash = smoothstep(96, 102, frame) * (1 - 0.5 * smoothstep(102, 120, frame));
-  const bob = Math.sin(t * 2.4) * 0.075;
-  const y = 3.56 + bob + raise * 0.63;
+  const bob = Math.sin(t * 2.4) * 0.07;
+  const y = 3.38 + bob + raise * 0.72;
   const scale = 0.9 + flash * 0.12 + 0.025 * Math.sin(t * 4.6 + 2.0);
 
   const sparks = useMemo(() => Array.from({ length: 6 }, (_, i) => i), []);
@@ -428,7 +428,7 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
         );
       })}
 
-      <pointLight color="#58D8FF" intensity={1.4 + flash * 5.5} distance={9} decay={2} />
+      <pointLight color="#58D8FF" intensity={1.1 + flash * 4.8} distance={9} decay={2} />
     </group>
   );
 };
