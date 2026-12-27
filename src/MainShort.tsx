@@ -5,27 +5,33 @@ import React, { useEffect, useMemo } from "react";
 import {
   ACESFilmicToneMapping,
   CanvasTexture,
+  CylinderGeometry,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
 } from "three";
 import { ThreeCanvas } from "@remotion/three";
 import {
   AbsoluteFill,
   interpolate,
-  spring,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { STYLE } from "./styleConfig";
 
 const SHOT_FRAMES = 40;
 
-const CAPTIONS: { from: number; text: string }[] = [
-  { from: 0, text: "In this town" },
-  { from: 40, text: "everyone smiles" },
-  { from: 80, text: "always" },
-];
+const WORDS = STYLE.captions.words;
+const WORD_STARTS = STYLE.captions.wordStartFrames;
+
+function currentWord(frame: number): string {
+  let idx = 0;
+  for (let i = 0; i < WORDS.length; i++) {
+    if (frame >= WORD_STARTS[i]) idx = i;
+    else break;
+  }
+  return WORDS[idx];
+}
 
 const Character: React.FC<{ frame: number }> = ({ frame }) => {
   const gltf = useLoader(GLTFLoader, staticFile("models/hero.glb"));
@@ -33,14 +39,120 @@ const Character: React.FC<{ frame: number }> = ({ frame }) => {
 
   useEffect(() => {
     scene.traverse((obj) => {
-      const mesh = obj as { isMesh?: boolean; castShadow?: boolean; receiveShadow?: boolean };
+      const mesh = obj as {
+        isMesh?: boolean;
+        castShadow?: boolean;
+        receiveShadow?: boolean;
+        name?: string;
+        material?: { map?: unknown; roughness?: number; metalness?: number; needsUpdate?: boolean };
+      };
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        const n = mesh.name || "";
+        if (n.includes("Head")) {
+          if (mesh.material) {
+            mesh.material.roughness = STYLE.roughness.skin;
+            mesh.material.metalness = STYLE.metalness.cloth;
+          }
+        } else if (n.includes("Torso") || n.includes("Arm")) {
+          if (mesh.material) {
+            mesh.material.roughness = (STYLE.roughness.clothMin + STYLE.roughness.clothMax) / 2;
+            mesh.material.metalness = STYLE.metalness.cloth;
+          }
+        } else if (n.includes("Leg")) {
+          if (mesh.material) {
+            mesh.material.roughness = (STYLE.roughness.clothMin + STYLE.roughness.clothMax) / 2;
+            mesh.material.metalness = STYLE.metalness.cloth;
+          }
+        } else if (n.includes("Button")) {
+          if (mesh.material) {
+            mesh.material.roughness = STYLE.roughness.metalMin;
+            mesh.material.metalness = STYLE.metalness.metal;
+          }
+        }
       }
     });
 
-    // Painted face decal, parented to the head so it follows it.
+    // Clothing canvas textures
+    const torso = scene.getObjectByName("Hero_Torso") as { material?: { map?: unknown; needsUpdate?: boolean } } | null;
+    // torso texture: open cobalt jacket with tee
+    const torsoCanvas = document.createElement("canvas");
+    torsoCanvas.width = 512;
+    torsoCanvas.height = 512;
+    const tctx = torsoCanvas.getContext("2d");
+    if (tctx && torso && torso.material) {
+      tctx.fillStyle = STYLE.colors.jacketCobalt;
+      tctx.fillRect(0, 0, 512, 512);
+      // lapels
+      tctx.fillStyle = STYLE.colors.jacketLapel;
+      tctx.fillRect(180, 0, 60, 220);
+      tctx.fillRect(272, 0, 60, 220);
+      // inner tee
+      tctx.fillStyle = STYLE.colors.teeWhite;
+      tctx.fillRect(210, 0, 92, 260);
+      // buttons
+      tctx.fillStyle = STYLE.colors.gold;
+      for (let i = 0; i < 3; i++) {
+        tctx.beginPath();
+        tctx.arc(256, 120 + i * 70, 8, 0, Math.PI * 2);
+        tctx.fill();
+      }
+      const ttex = new CanvasTexture(torsoCanvas);
+      ttex.needsUpdate = true;
+      torso.material.map = ttex;
+      torso.material.needsUpdate = true;
+    }
+
+    const armL = scene.getObjectByName("Hero_Arm_L") as { material?: { map?: unknown; needsUpdate?: boolean } } | null;
+    const armR = scene.getObjectByName("Hero_Arm_R") as { material?: { map?: unknown; needsUpdate?: boolean } } | null;
+    const armCanvas = document.createElement("canvas");
+    armCanvas.width = 256;
+    armCanvas.height = 512;
+    const actx = armCanvas.getContext("2d");
+    if (actx) {
+      actx.fillStyle = STYLE.colors.jacketCobalt;
+      actx.fillRect(0, 0, 256, 512);
+      // cuff
+      actx.fillStyle = STYLE.colors.teeWhite;
+      actx.fillRect(0, 420, 256, 92);
+      const atex = new CanvasTexture(armCanvas);
+      atex.needsUpdate = true;
+      if (armL && armL.material) {
+        armL.material.map = atex;
+        armL.material.needsUpdate = true;
+      }
+      if (armR && armR.material) {
+        armR.material.map = atex.clone();
+        armR.material.needsUpdate = true;
+      }
+    }
+
+    const legL = scene.getObjectByName("Hero_Leg_L") as { material?: { map?: unknown; needsUpdate?: boolean } } | null;
+    const legR = scene.getObjectByName("Hero_Leg_R") as { material?: { map?: unknown; needsUpdate?: boolean } } | null;
+    const legCanvas = document.createElement("canvas");
+    legCanvas.width = 256;
+    legCanvas.height = 512;
+    const lctx = legCanvas.getContext("2d");
+    if (lctx) {
+      lctx.fillStyle = STYLE.colors.pantsDark;
+      lctx.fillRect(0, 0, 256, 360);
+      // shoes
+      lctx.fillStyle = "#1a1a1a";
+      lctx.fillRect(0, 360, 256, 152);
+      const ltex = new CanvasTexture(legCanvas);
+      ltex.needsUpdate = true;
+      if (legL && legL.material) {
+        legL.material.map = ltex;
+        legL.material.needsUpdate = true;
+      }
+      if (legR && legR.material) {
+        legR.material.map = ltex.clone();
+        legR.material.needsUpdate = true;
+      }
+    }
+
+    // Face decal, curved onto front of cylindrical head
     const head = scene.getObjectByName("Hero_Head");
     if (head) {
       const canvas = document.createElement("canvas");
@@ -48,41 +160,55 @@ const Character: React.FC<{ frame: number }> = ({ frame }) => {
       canvas.height = 256;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.fillStyle = "#f2d2b6";
-        ctx.fillRect(0, 0, 256, 256);
-        ctx.fillStyle = "#2b1d12";
+        ctx.clearRect(0, 0, 256, 256);
+        const ink = STYLE.colors.ink;
         // eyes
-        ctx.beginPath();
-        ctx.arc(80, 100, 14, 0, Math.PI * 2);
-        ctx.arc(176, 100, 14, 0, Math.PI * 2);
-        ctx.fill();
-        // catchlights
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(74, 94, 4, 0, Math.PI * 2);
-        ctx.arc(170, 94, 4, 0, Math.PI * 2);
-        ctx.fill();
-        // brows
-        ctx.strokeStyle = "#2b1d12";
+        ctx.fillStyle = STYLE.colors.eyeWhite;
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.moveTo(60, 78);
-        ctx.lineTo(100, 72);
-        ctx.moveTo(156, 72);
-        ctx.lineTo(196, 78);
+        ctx.arc(80, 110, 26, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
-        // smile
         ctx.beginPath();
-        ctx.arc(128, 150, 40, 0.1, Math.PI - 0.1);
+        ctx.arc(176, 110, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // pupils
+        ctx.fillStyle = ink;
+        ctx.beginPath();
+        ctx.arc(86, 116, 6, 0, Math.PI * 2);
+        ctx.arc(182, 116, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // eyebrows (arched)
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(52, 78);
+        ctx.quadraticCurveTo(80, 62, 108, 78);
+        ctx.moveTo(148, 78);
+        ctx.quadraticCurveTo(176, 62, 204, 78);
+        ctx.stroke();
+        // mouth
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(128, 160, 34, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        // under-eye/cheek lines
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(52, 145);
+        ctx.lineTo(70, 150);
+        ctx.moveTo(186, 150);
+        ctx.lineTo(204, 145);
         ctx.stroke();
       }
       const tex = new CanvasTexture(canvas);
       tex.needsUpdate = true;
-      const geo = new PlaneGeometry(0.35, 0.35);
+      const geo = new CylinderGeometry(0.505, 0.505, 0.35, 16, 1, true, Math.PI / 2 - 0.5, 1.0);
       const mat = new MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false });
       const decal = new Mesh(geo, mat);
-      // slightly forward to avoid z-fighting
-      decal.position.set(0, 0, 0.3);
       head.add(decal);
     }
   }, [scene]);
@@ -124,7 +250,6 @@ const Prop: React.FC<{ frame: number }> = ({ frame }) => {
   return <primitive object={scene} position={[0.9, bob, 0.2]} />;
 };
 
-
 const CameraController: React.FC = () => {
   const frame = useCurrentFrame();
   const cam = useThree((s) => s.camera);
@@ -132,115 +257,175 @@ const CameraController: React.FC = () => {
   const shotFrame = frame - shotIndex * SHOT_FRAMES;
   const shotProgress = shotFrame / SHOT_FRAMES;
 
-  // base positions per shot (hard cut)
   const bases = [
-    { x: 0, y: 1.6, z: 4.2 },
-    { x: 0.4, y: 1.5, z: 3.8 },
-    { x: -0.3, y: 1.7, z: 4.0 },
+    { x: 0, y: 2.0, z: 4.6 },
+    { x: 0.4, y: 1.9, z: 4.2 },
+    { x: -0.3, y: 2.1, z: 4.4 },
   ];
   const base = bases[shotIndex % bases.length];
 
-  // constant slow push-in
   const z = base.z - shotProgress * 0.6;
   cam.position.set(base.x, base.y, z);
-  cam.lookAt(0, 1.3, 0);
+  cam.lookAt(0, 1.7, 0);
   return null;
+};
+
+const Sky: React.FC = () => {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 2;
+    c.height = 512;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, STYLE.colors.skyTwilightTop);
+      g.addColorStop(1, STYLE.colors.skyTwilightHorizon);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 2, 512);
+    }
+    const t = new CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  }, []);
+  return (
+    <mesh>
+      <sphereGeometry args={[60, 32, 32]} />
+      <meshBasicMaterial map={tex} side={2} />
+    </mesh>
+  );
+};
+
+const Building: React.FC<{
+  position: [number, number, number];
+  size: [number, number, number];
+  color: string;
+  roofColor?: string;
+}> = ({ position, size, color, roofColor = "#5a3a2a" }) => {
+  const [w, h, d] = size;
+  return (
+    <group position={position}>
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[w, h, d]} />
+        <meshStandardMaterial color={color} roughness={0.7} />
+      </mesh>
+      {/* roof */}
+      <mesh position={[0, h / 2 + 0.3, 0]} castShadow>
+        <coneGeometry args={[Math.max(w, d) * 0.75, 0.6, 4]} />
+        <meshStandardMaterial color={roofColor} roughness={0.8} />
+      </mesh>
+      {/* windows (front face, +z) */}
+      {[-0.3, 0.3].map((x) =>
+        [0.2, 0.6].map((y) => (
+          <mesh key={`${x}-${y}`} position={[x * w, y * h - h / 2 + 0.5, d / 2 + 0.01]}>
+            <planeGeometry args={[0.35, 0.45]} />
+            <meshStandardMaterial
+              color={STYLE.colors.windowGlow}
+              emissive={STYLE.colors.windowGlow}
+              emissiveIntensity={1.2}
+            />
+          </mesh>
+        )),
+      )}
+    </group>
+  );
 };
 
 export const MainShort: React.FC = () => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
 
-  const caption = CAPTIONS.reduce((acc, c) => (frame >= c.from ? c.text : acc), "");
-
-  const captionOpacity = interpolate(
-    frame % SHOT_FRAMES,
-    [0, 6, SHOT_FRAMES - 6, SHOT_FRAMES],
-    [0, 1, 1, 0],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
-  );
-
-  const captionScale = spring({ frame: frame % SHOT_FRAMES, fps: 30, config: { damping: 12 } });
+  const word = currentWord(frame);
+  const wordOpacity = interpolate(frame % 20, [0, 4, 16, 20], [0, 1, 1, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#87ceeb" }}>
+    <AbsoluteFill style={{ backgroundColor: "#142038" }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@800&display=swap');`}</style>
       <ThreeCanvas
         width={width}
         height={height}
         shadows
-        gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-        camera={{ fov: 45, near: 0.1, far: 100, position: [0, 1.6, 4.2] }}
+        gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: STYLE.lighting.toneMappingExposure }}
+        camera={{ fov: 45, near: 0.1, far: 200, position: [0, 2.0, 4.6] }}
       >
-        <color attach="background" args={["#87ceeb"]} />
-        <fog attach="fog" args={["#bfe3ff", 8, 40]} />
+        <Sky />
+        <color attach="background" args={["#142038"]} />
+        <fog attach="fog" args={["#1a2a48", STYLE.lighting.fogNear, STYLE.lighting.fogFar]} />
 
-        <ambientLight intensity={0.4} />
+        <ambientLight intensity={0.25} color={STYLE.colors.fillLight} />
         <directionalLight
           position={[5, 8, 4]}
-          intensity={1.2}
+          color={STYLE.colors.keyLight}
+          intensity={STYLE.lighting.keyIntensity}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={STYLE.lighting.shadowMap}
+          shadow-mapSize-height={STYLE.lighting.shadowMap}
         />
-        <pointLight position={[-4, 3, -2]} intensity={0.6} color="#ffe9c2" />
-        {/* rim */}
-        <spotLight position={[-3, 4, -6]} intensity={1.4} angle={0.5} penumbra={0.6} color="#ffffff" />
+        <pointLight position={[-4, 3, -2]} color={STYLE.colors.fillLight} intensity={STYLE.lighting.fillIntensity} />
+        <spotLight position={[0, 3, -6]} color="#ffffff" intensity={STYLE.lighting.rimIntensity} angle={0.6} penumbra={0.5} />
 
         <CameraController />
 
-        {/* ground (grass) */}
+        {/* ground cobble */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
           <planeGeometry args={[40, 40]} />
-          <meshStandardMaterial color="#6fa36b" />
+          <meshStandardMaterial color={STYLE.colors.cobble} roughness={0.85} metalness={0.05} />
         </mesh>
 
-        {/* paved road */}
+        {/* glowing decorative ring */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -2]}>
+          <ringGeometry args={[1.6, 1.9, 32]} />
+          <meshStandardMaterial
+            color={STYLE.colors.windowGlow}
+            emissive={STYLE.colors.windowGlow}
+            emissiveIntensity={0.8}
+          />
+        </mesh>
+
+        {/* road */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, -2]} receiveShadow>
           <planeGeometry args={[6, 30]} />
-          <meshStandardMaterial color="#5a5a5a" />
+          <meshStandardMaterial color="#3a3a3a" roughness={0.9} />
         </mesh>
 
-        {/* sidewalk left */}
+        {/* sidewalks */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-3.5, 0.02, -2]} receiveShadow>
           <planeGeometry args={[1, 30]} />
-          <meshStandardMaterial color="#b0b0b0" />
+          <meshStandardMaterial color="#8a8a8a" roughness={0.8} />
         </mesh>
-        {/* sidewalk right */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.5, 0.02, -2]} receiveShadow>
           <planeGeometry args={[1, 30]} />
-          <meshStandardMaterial color="#b0b0b0" />
+          <meshStandardMaterial color="#8a8a8a" roughness={0.8} />
         </mesh>
 
-        {/* buildings - back row */}
-        <mesh position={[-6, 1.5, -8]} castShadow receiveShadow>
-          <boxGeometry args={[3, 3, 3]} />
-          <meshStandardMaterial color="#e07a5f" />
-        </mesh>
-        <mesh position={[-2, 2, -9]} castShadow receiveShadow>
-          <boxGeometry args={[2.5, 4, 2.5]} />
-          <meshStandardMaterial color="#f2cc8f" />
-        </mesh>
-        <mesh position={[2, 1.5, -8]} castShadow receiveShadow>
-          <boxGeometry args={[3, 3, 3]} />
-          <meshStandardMaterial color="#81b29a" />
-        </mesh>
-        <mesh position={[6, 2.5, -9]} castShadow receiveShadow>
-          <boxGeometry args={[4, 5, 4]} />
-          <meshStandardMaterial color="#3d405b" />
-        </mesh>
+        {/* buildings */}
+        <Building position={[-7, 1.5, -9]} size={[3, 3, 3]} color="#8b5a3c" />
+        <Building position={[-3, 2, -10]} size={[2.6, 4, 2.6]} color="#a0623a" />
+        <Building position={[2, 1.5, -9]} size={[3, 3, 3]} color="#7a4a2c" />
+        <Building position={[7, 2.5, -11]} size={[4, 5, 4]} color="#6b3f24" />
+        <Building position={[-5, 1.2, -15]} size={[3, 2.4, 3]} color="#9c6a44" />
+        <Building position={[0, 1.8, -16]} size={[4, 3.6, 4]} color="#8a5530" />
+        <Building position={[5, 1.2, -15]} size={[3, 2.4, 3]} color="#7a4a2c" />
 
-        {/* buildings - farther row */}
-        <mesh position={[-5, 1.2, -14]} castShadow receiveShadow>
-          <boxGeometry args={[3, 2.4, 3]} />
-          <meshStandardMaterial color="#a8dadc" />
+        {/* foreground framing pillars */}
+        <mesh position={[-3.8, 1.2, 0.5]} castShadow>
+          <boxGeometry args={[0.4, 2.4, 0.4]} />
+          <meshStandardMaterial color="#4a3a2a" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 1.8, -15]} castShadow receiveShadow>
-          <boxGeometry args={[4, 3.6, 4]} />
-          <meshStandardMaterial color="#457b9d" />
+        <mesh position={[3.8, 1.2, 0.5]} castShadow>
+          <boxGeometry args={[0.4, 2.4, 0.4]} />
+          <meshStandardMaterial color="#4a3a2a" roughness={0.7} />
         </mesh>
-        <mesh position={[5, 1.2, -14]} castShadow receiveShadow>
-          <boxGeometry args={[3, 2.4, 3]} />
-          <meshStandardMaterial color="#e63946" />
+        {/* foliage hints */}
+        <mesh position={[-3.8, 2.6, 0.5]} castShadow>
+          <sphereGeometry args={[0.7, 8, 8]} />
+          <meshStandardMaterial color="#2d6a4f" roughness={0.8} />
+        </mesh>
+        <mesh position={[3.8, 2.6, 0.5]} castShadow>
+          <sphereGeometry args={[0.7, 8, 8]} />
+          <meshStandardMaterial color="#2d6a4f" roughness={0.8} />
         </mesh>
 
         {/* street lamps */}
@@ -251,7 +436,7 @@ export const MainShort: React.FC = () => {
           </mesh>
           <mesh position={[0, 3.1, 0]}>
             <sphereGeometry args={[0.15, 8, 8]} />
-            <meshStandardMaterial color="#ffe9c2" emissive="#ffe9c2" emissiveIntensity={0.6} />
+            <meshStandardMaterial color="#FFE0B2" emissive="#FFE0B2" emissiveIntensity={1.0} />
           </mesh>
         </group>
         <group position={[4, 0, -4]}>
@@ -261,45 +446,9 @@ export const MainShort: React.FC = () => {
           </mesh>
           <mesh position={[0, 3.1, 0]}>
             <sphereGeometry args={[0.15, 8, 8]} />
-            <meshStandardMaterial color="#ffe9c2" emissive="#ffe9c2" emissiveIntensity={0.6} />
+            <meshStandardMaterial color="#FFE0B2" emissive="#FFE0B2" emissiveIntensity={1.0} />
           </mesh>
         </group>
-
-        {/* trees */}
-        <group position={[-7, 0, -3]}>
-          <mesh position={[0, 1, 0]} castShadow>
-            <cylinderGeometry args={[0.1, 0.1, 2, 8]} />
-            <meshStandardMaterial color="#6b4226" />
-          </mesh>
-          <mesh position={[0, 2.5, 0]} castShadow>
-            <sphereGeometry args={[0.9, 8, 8]} />
-            <meshStandardMaterial color="#2d6a4f" />
-          </mesh>
-        </group>
-        <group position={[7, 0, -3]}>
-          <mesh position={[0, 1, 0]} castShadow>
-            <cylinderGeometry args={[0.1, 0.1, 2, 8]} />
-            <meshStandardMaterial color="#6b4226" />
-          </mesh>
-          <mesh position={[0, 2.5, 0]} castShadow>
-            <sphereGeometry args={[0.9, 8, 8]} />
-            <meshStandardMaterial color="#2d6a4f" />
-          </mesh>
-        </group>
-
-        {/* clouds */}
-        <mesh position={[-8, 12, -20]}>
-          <sphereGeometry args={[2, 8, 8]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
-        <mesh position={[0, 13, -22]}>
-          <sphereGeometry args={[2.5, 8, 8]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
-        <mesh position={[8, 11, -18]}>
-          <sphereGeometry args={[1.8, 8, 8]} />
-          <meshStandardMaterial color="#ffffff" />
-        </mesh>
 
         <Character frame={frame} />
         <Prop frame={frame} />
@@ -310,31 +459,35 @@ export const MainShort: React.FC = () => {
       </ThreeCanvas>
 
       {/* Captions */}
-      <AbsoluteFill
+      <div
         style={{
-          justifyContent: "flex-end",
-          alignItems: "center",
-          paddingBottom: "8%",
+          position: "absolute",
+          top: `${STYLE.captions.positionTopPercent}%`,
+          left: 0,
+          right: 0,
+          display: "flex",
+          justifyContent: "center",
           pointerEvents: "none",
         }}
       >
         <div
           style={{
-            color: "#ffffff",
-            fontSize: 72,
-            fontWeight: 900,
-            textTransform: "uppercase",
-            textShadow: "0 4px 12px rgba(0,0,0,0.8)",
-            opacity: captionOpacity,
-            transform: `scale(${captionScale})`,
+            color: "#FFFFFF",
+            fontSize: STYLE.captions.fontSize,
+            fontWeight: 800,
+            fontFamily: STYLE.captions.font,
+            WebkitTextStroke: `${STYLE.captions.strokePx}px #000000`,
+            paintOrder: "stroke fill",
+            textShadow: "0 4px 8px rgba(0,0,0,0.5)",
+            opacity: wordOpacity,
             textAlign: "center",
             maxWidth: "88%",
             lineHeight: 1.1,
           }}
         >
-          {caption}
+          {word}
         </div>
-      </AbsoluteFill>
+      </div>
     </AbsoluteFill>
   );
 };
