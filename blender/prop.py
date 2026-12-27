@@ -30,7 +30,13 @@ for o in bpy.context.scene.objects:
     o.select_set(True)
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
-out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "models")
+# Resolve the project root from the script location when available, else cwd.
+try:
+    _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+except NameError:
+    _PROJECT_ROOT = os.getcwd()
+
+out_dir = os.path.join(_PROJECT_ROOT, "public", "models")
 os.makedirs(out_dir, exist_ok=True)
 out_path = os.path.join(out_dir, "prop.glb")
 
