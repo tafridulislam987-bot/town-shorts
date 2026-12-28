@@ -15,17 +15,22 @@ import { STYLE } from "./styleConfig";
 import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
 import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
+import { getSetIndex, getSetStart, SETS } from "./scene/sets";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 const CameraRig: React.FC = () => {
   const frame = useCurrentFrame();
   const activeCamera = useThree((state) => state.camera) as PerspectiveCamera;
-  const shots = STYLE.camera.shots;
+  const setIndex = getSetIndex(frame);
+  const set = SETS[setIndex];
+  const setStart = getSetStart(frame);
+  const localFrame = frame - setStart;
+  const shots = set.shots;
   const shotFrames = STYLE.camera.shotFrames;
-  const shotIndex = Math.floor(frame / shotFrames) % shots.length;
-  const localFrame = frame - shotIndex * shotFrames;
-  const progress = Math.min(1, localFrame / (shotFrames - 1));
+  const shotIndex = Math.floor(localFrame / shotFrames) % shots.length;
+  const shotLocal = localFrame - shotIndex * shotFrames;
+  const progress = Math.min(1, shotLocal / (shotFrames - 1));
   const shot = shots[shotIndex];
   const push = progress * shot.push;
 
@@ -41,24 +46,22 @@ const CameraRig: React.FC = () => {
 };
 
 const Lighting: React.FC = () => {
-  const c = STYLE.cinematic;
-  const l = STYLE.lighting;
-  const shadows = l.key.shadows;
+  const frame = useCurrentFrame();
+  const set = SETS[getSetIndex(frame)];
+  const shadows = STYLE.lighting.key.shadows;
 
   return (
     <>
-      <color attach="background" args={[c.fogColor]} />
-      <fog attach="fog" args={[c.fogColor, c.fogNear, c.fogFar]} />
+      <color attach="background" args={[set.bg]} />
+      <fog attach="fog" args={[set.fog[0], set.fog[1], set.fog[2]]} />
 
-      {/* Cool ambient base so shadow sides stay readable. */}
-      <ambientLight intensity={l.ambient.intensity} color={l.ambient.color} />
-      <hemisphereLight color={l.hemisphere.skyColor} groundColor={l.hemisphere.groundColor} intensity={l.hemisphere.intensity} />
+      <ambientLight intensity={set.ambient.intensity} color={set.ambient.color} />
+      <hemisphereLight color={set.hemisphere.sky} groundColor={set.hemisphere.ground} intensity={set.hemisphere.intensity} />
 
-      {/* Warm key from the upper right front. */}
       <directionalLight
-        position={toVec3(l.key.position)}
-        color={l.key.color}
-        intensity={l.key.intensity}
+        position={toVec3(set.key.position)}
+        color={set.key.color}
+        intensity={set.key.intensity}
         castShadow
         shadow-mapSize-width={shadows.mapSize}
         shadow-mapSize-height={shadows.mapSize}
@@ -72,18 +75,29 @@ const Lighting: React.FC = () => {
         shadow-normalBias={shadows.normalBias}
       />
 
-      {/* Cool rim from behind-left and a soft cool fill from the left. */}
-      <directionalLight position={toVec3(l.rim.position)} color={l.rim.color} intensity={l.rim.intensity} />
-      <directionalLight position={toVec3(l.fill.position)} color={l.fill.color} intensity={l.fill.intensity} />
+      <directionalLight position={toVec3(set.rim.position)} color={set.rim.color} intensity={set.rim.intensity} />
+      <directionalLight position={toVec3(set.fill.position)} color={set.fill.color} intensity={set.fill.intensity} />
 
-      {/* Soft overhead fill for faces. */}
-      <pointLight
-        position={toVec3(l.overhead.position)}
-        color={l.overhead.color}
-        intensity={l.overhead.intensity}
-        distance={l.overhead.distance}
-        decay={l.overhead.decay}
-      />
+      {set.overhead && (
+        <pointLight
+          position={toVec3(set.overhead.position)}
+          color={set.overhead.color}
+          intensity={set.overhead.intensity}
+          distance={set.overhead.distance}
+          decay={set.overhead.decay}
+        />
+      )}
+
+      {set.practicals.map((p, i) => (
+        <pointLight
+          key={i}
+          position={toVec3(p.position)}
+          color={p.color}
+          intensity={p.intensity}
+          distance={p.distance}
+          decay={p.decay}
+        />
+      ))}
     </>
   );
 };

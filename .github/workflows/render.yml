@@ -418,7 +418,6 @@ jobs:
         with:
           name: voice
           path: voice
-        continue-on-error: true
 
       - name: Sync captions to voice timings
         run: |
@@ -436,12 +435,52 @@ jobs:
             npm install
           fi
 
+      - name: Compute representative still frames from timings
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          python - <<'PY'
+          import json, os
+          fps = 30
+          path = 'voice/timings.json'
+          words = []
+          if os.path.exists(path):
+              data = json.load(open(path))
+              words = data.get('words', [])
+          def find(needle, fb):
+              n = needle.lower()
+              for w in words:
+                  if n in str(w.get('word', '')).lower():
+                      try:
+                          return int(round(float(w['start']) * fps))
+                      except Exception:
+                          pass
+              return fb
+          anchors = [
+              0,
+              find('Vance', 600),
+              find('Jett', find('midnight', 1200)),
+              find('Squelch', find('Five', 1800)),
+              find('stomp', find('threshold', 2400)),
+              find('Seven', find('porch', 3000)),
+          ]
+          for i in range(1, len(anchors)):
+              if anchors[i] <= anchors[i-1]:
+                  anchors[i] = anchors[i-1] + 1
+          anchors = [max(0, a) for a in anchors]
+          with open('out/still_frames.txt', 'w') as f:
+              f.write(' '.join(str(a) for a in anchors))
+          print('still frames:', anchors)
+          PY
+
       - name: Render 6 still frames
         run: |
           set -euo pipefail
           mkdir -p out/stills
-          for f in 0 600 1200 1800 2400 3000; do
-            npx remotion still "$COMPOSITION" "out/stills/still_${f}.png" --frame="$f" || true
+          i=0
+          for f in $(cat out/still_frames.txt); do
+            npx remotion still "$COMPOSITION" "out/stills/still_${i}.png" --frame="$f" || true
+            i=$((i+1))
           done
           ls -lh out/stills
 
@@ -458,8 +497,27 @@ jobs:
           w, h = imgs[0].size
           cols, rows = 2, 3
           sheet = Image.new('RGB', (cols*w, rows*h), (0,0,0))
+          font = None
+          for candidate in ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+                            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf']:
+              if os.path.exists(candidate):
+                  try:
+                      from PIL import ImageFont as _IF
+                      font = _IF.truetype(candidate, max(24, w//40))
+                      break
+                  except Exception:
+                      pass
+          if font is None:
+              font = ImageFont.load_default()
           for i, im in enumerate(imgs):
-              sheet.paste(im.convert('RGB'), ((i%cols)*w, (i//cols)*h))
+              x = (i % cols) * w
+              y = (i // cols) * h
+              sheet.paste(im.convert('RGB'), (x, y))
+              draw = ImageDraw.Draw(sheet)
+              label = 'Set %d' % (i + 1)
+              # shadow + text
+              draw.text((x + 22, y + 18), label, font=font, fill=(0,0,0))
+              draw.text((x + 20, y + 16), label, font=font, fill=(255,255,255))
           sheet.save('out/preview_sheet.png')
           print('wrote out/preview_sheet.png')
           PY

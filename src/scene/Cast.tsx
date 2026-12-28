@@ -17,7 +17,7 @@ import { clamp01, smoothstep } from "./utils";
 
 type Vec3 = [number, number, number];
 
-type ActorDef = {
+export type ActorDef = {
   key: CharacterKind;
   prefix: string;
   file: string;
@@ -120,7 +120,7 @@ type Parts = {
   heldPage: THREE.Object3D | null;
 };
 
-const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
+export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
   const prefix = def.prefix;
 
   root.traverse((obj) => {
