@@ -539,13 +539,17 @@ jobs:
 
           anchors = [
               find('town', 0),
-              find('Vance', 600),
-              find('Jett', find('midnight', 1200)),
-              find('knob', find('creaked', 1800)),
-              find('Squelch', find('indentations', 2100)),
-              find('heart', find('Squelch', 2280)),
-              find('stomp', find('threshold', 2700)),
-              find('Seven', find('porch', 3300)),
+              find('Opening', 260),
+              find('Vance', 900),
+              find('morning', 1120),
+              find('window', 1320),
+              find('Jett', 1500),
+              find('knob', 2280),
+              find('heart', 2800),
+              find('heels', 2980),
+              find('Squelch', 3160),
+              find('stomp', 3480),
+              find('Seven', 3720),
           ]
           for i in range(1, len(anchors)):
               if anchors[i] <= anchors[i-1]:
@@ -578,7 +582,7 @@ jobs:
               raise SystemExit('no stills rendered')
           imgs = [Image.open(f) for f in files]
           w, h = imgs[0].size
-          cols, rows = 4, 2
+          cols, rows = 4, 3
           sheet = Image.new('RGB', (cols*w, rows*h), (0,0,0))
           font = None
           for candidate in ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
@@ -592,8 +596,9 @@ jobs:
                       pass
           if font is None:
               font = ImageFont.load_default()
-          labels = ['1 Night House', '2 Vance Sweeping', '3 Jett Smiling', '4 Doorknob',
-                    '5 Boot Prints', '6 Jett Shocked', '7 Stomp', '8 Porch']
+          labels = ['1 Hallway intro', '2 Fridge swing', '3 Vance sweeping', '4 Snapped broom morning',
+                    '5 Snow window prints', '6 Jett sad w/ photo', '7 Brass doorknob', '8 Jett shocked w/ blanket',
+                    '9 Top-down boot prints', '10 Hallway wet bare prints', '11 Stomp threshold dust ring', '12 Golden morning porch + concrete boot print']
           for i, im in enumerate(imgs):
               x = (i % cols) * w
               y = (i // cols) * h
