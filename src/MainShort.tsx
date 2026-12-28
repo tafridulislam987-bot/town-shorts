@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { STYLE } from "./styleConfig";
+import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
 import { Cast } from "./scene/Cast";
 import { SceneProps } from "./scene/Props";
 import { Room } from "./scene/Room";
@@ -93,8 +94,9 @@ const Captions: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const captions = STYLE.captions;
-  const words = captions.words;
-  const starts = captions.wordStartFrames;
+  const useTimings = TIMING_WORDS.length > 0 && TIMING_START_FRAMES.length === TIMING_WORDS.length;
+  const words = useTimings ? TIMING_WORDS : captions.words;
+  const starts = useTimings ? TIMING_START_FRAMES : captions.wordStartFrames;
 
   let wordIndex = 0;
   for (let i = 0; i < words.length; i++) {

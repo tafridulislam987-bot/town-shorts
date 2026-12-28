@@ -1,10 +1,12 @@
-// Builds the six equal frame chunks for the parallel Remotion render.
+// Builds up to 20 equal frame chunks for the parallel Remotion render.
 // Reads DURATION_FRAMES from src/styleConfig.ts so every Short, from 4 s to 60 s,
 // gets a complete, gap-free plan. Writes GitHub Actions outputs when run in CI.
 
 import { appendFileSync, readFileSync } from "node:fs";
 
-const CHUNK_COUNT = 6;
+const MAX_CHUNK_COUNT = 20;
+const BASE_CHUNK_COUNT = 6;
+const TARGET_FRAMES_PER_CHUNK = 180; // ~6s at 30 fps; scale up for longer videos.
 const source = readFileSync("src/styleConfig.ts", "utf8");
 const match = source.match(/export const DURATION_FRAMES\s*=\s*(\d+)\s*;/);
 const fpsMatch = source.match(/export const FPS\s*=\s*(\d+)\s*;/);
@@ -25,7 +27,8 @@ if (!Number.isInteger(fps) || fps < 1) {
   throw new Error(`FPS must be a positive integer, got: ${fpsMatch[1]}`);
 }
 
-const chunkCount = Math.min(CHUNK_COUNT, totalFrames);
+const scaledCount = Math.max(BASE_CHUNK_COUNT, Math.round(totalFrames / TARGET_FRAMES_PER_CHUNK));
+const chunkCount = Math.min(MAX_CHUNK_COUNT, Math.min(scaledCount, totalFrames));
 const baseSize = Math.floor(totalFrames / chunkCount);
 const remainder = totalFrames % chunkCount;
 

@@ -18,6 +18,7 @@ on:
       - "blender/**"
       - "public/**"
       - "scripts/**"
+      - "voice_lines.json"
       - "package.json"
       - ".github/workflows/render.yml"
 
@@ -27,7 +28,7 @@ env:
 
 jobs:
   prepare:
-    name: Plan six render chunks
+    name: Plan render chunks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -47,6 +48,42 @@ jobs:
       - name: Compute equal frame ranges
         id: plan
         run: node scripts/render-plan.mjs
+
+  voice:
+    name: Generate cloned voice
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -U sopro faster-whisper "av<16"
+
+      - name: Generate voice and timings
+        run: python scripts/generate_voice.py
+
+      - name: Upload voice artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice
+          path: |
+            out/voice.wav
+            out/timings.json
+          retention-days: 7
+          if-no-files-found: error
 
   models:
     name: Prepare character models
@@ -118,7 +155,7 @@ jobs:
 
   render:
     name: Render chunk ${{ matrix.chunk.index }} (frames ${{ matrix.chunk.frames }})
-    needs: [prepare, models]
+    needs: [prepare, models, voice]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -144,6 +181,21 @@ jobs:
         with:
           name: character-models
           path: public/models
+
+      - name: Download voice timings
+        uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: voice
+        continue-on-error: true
+
+      - name: Sync captions to voice timings
+        run: |
+          if [ -f voice/timings.json ]; then
+            node scripts/timings-to-ts.mjs voice/timings.json src/timings.generated.ts
+          else
+            echo "No timings artifact; keeping committed fallback captions."
+          fi
 
       - name: Install project packages
         run: |
@@ -175,7 +227,7 @@ jobs:
 
   stitch:
     name: Stitch chunks into final MP4
-    needs: [prepare, render]
+    needs: [prepare, render, voice]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -185,6 +237,12 @@ jobs:
           pattern: chunk-*
           path: chunks
           merge-multiple: true
+
+      - name: Download voice artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: voice
 
       - name: Install FFmpeg
         run: |
@@ -234,6 +292,18 @@ jobs:
           if ! awk -v d="$duration" -v e="$expected_duration" 'BEGIN { diff = d - e; if (diff < 0) diff = -diff; exit (diff > 0.05) }'; then
             echo "Duration mismatch. Expected ${expected_duration}s."
             exit 1
+          fi
+
+      - name: Attach voice and normalize to -14 LUFS
+        run: |
+          set -euo pipefail
+          if [ -f voice/voice.wav ]; then
+            ffmpeg -hide_banner -loglevel warning -y -i out/final.mp4 -i voice/voice.wav \
+              -filter_complex "[1:a]apad,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
+              -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -shortest out/final_audio.mp4
+            mv out/final_audio.mp4 out/final.mp4
+          else
+            echo "No voice artifact; leaving video-only final."
           fi
 
       - name: Upload finished MP4
