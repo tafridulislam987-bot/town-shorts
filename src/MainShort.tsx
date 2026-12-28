@@ -13,6 +13,7 @@ import {
 } from "remotion";
 import { STYLE } from "./styleConfig";
 import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
+import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -180,11 +181,7 @@ export const MainShort: React.FC = () => {
       >
         <Lighting />
         <CameraRig />
-        {/* Minimal continuous-motion story floor so frames are never empty. */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -3]} receiveShadow>
-          <planeGeometry args={[40, 40]} />
-          <meshStandardMaterial color="#0B1020" roughness={0.6} metalness={0.2} />
-        </mesh>
+        <StorySets />
 
         <EffectComposer multisampling={0}>
           <Bloom
