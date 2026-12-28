@@ -10,7 +10,7 @@ The look is locked and reusable. See [STYLE_SPEC.md](STYLE_SPEC.md) and [src/sty
 2. During a workflow run, the `models` job hashes `blender/*.py`. If the hash matches the committed stamp and all six models exist, it skips Blender completely and passes the committed models to the render jobs. Blender only runs when a script changes or a model is missing.
 3. The `prepare` job splits `DURATION_FRAMES` (from `src/styleConfig.ts`) into six equal frame ranges with `scripts/render-plan.mjs`.
 4. Six parallel matrix jobs render those frame ranges (`--frames=start-end`) of `MainShort` with Three.js and React Three Fiber. Canvas-painted faces and clothing, the full hall set, props, lights, particles, camera moves and caption pops are all deterministic from the frame number.
-5. A final `stitch` job joins the six chunks with FFmpeg concat using stream copy (`-c copy`, no re-encoding), checks that the frame count equals `DURATION_FRAMES`, and uploads `out/final.mp4` as the `rendered-short` artifact. The workflow can also be started by hand with a custom composition or scale.
+5. A final `stitch` job joins the six video-only H.264 chunks with FFmpeg concat using stream copy (`-c copy`, no re-encoding). It checks the frame count against `DURATION_FRAMES`, the frame rate against `FPS`, and the duration against `DURATION_FRAMES / FPS`, then uploads `out/final.mp4` as the `rendered-short` artifact. The workflow can also be started by hand with a custom composition or scale.
 
 ## Commands
 

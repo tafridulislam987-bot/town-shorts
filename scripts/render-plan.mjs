@@ -7,14 +7,22 @@ import { appendFileSync, readFileSync } from "node:fs";
 const CHUNK_COUNT = 6;
 const source = readFileSync("src/styleConfig.ts", "utf8");
 const match = source.match(/export const DURATION_FRAMES\s*=\s*(\d+)\s*;/);
+const fpsMatch = source.match(/export const FPS\s*=\s*(\d+)\s*;/);
 
 if (!match) {
   throw new Error("Could not find `export const DURATION_FRAMES = <number>;` in src/styleConfig.ts");
 }
+if (!fpsMatch) {
+  throw new Error("Could not find `export const FPS = <number>;` in src/styleConfig.ts");
+}
 
 const totalFrames = Number(match[1]);
+const fps = Number(fpsMatch[1]);
 if (!Number.isInteger(totalFrames) || totalFrames < 1) {
   throw new Error(`DURATION_FRAMES must be a positive integer, got: ${match[1]}`);
+}
+if (!Number.isInteger(fps) || fps < 1) {
+  throw new Error(`FPS must be a positive integer, got: ${fpsMatch[1]}`);
 }
 
 const chunkCount = Math.min(CHUNK_COUNT, totalFrames);
@@ -44,13 +52,14 @@ const outputs = [
   `chunks=${JSON.stringify(chunks)}`,
   `totalFrames=${totalFrames}`,
   `chunkCount=${chunks.length}`,
+  `fps=${fps}`,
 ].join("\n");
 
 if (process.env.GITHUB_OUTPUT) {
   appendFileSync(process.env.GITHUB_OUTPUT, `${outputs}\n`);
 }
 
-console.log(`Render plan: ${totalFrames} frames in ${chunks.length} parallel chunks.`);
+console.log(`Render plan: ${totalFrames} frames at ${fps} fps in ${chunks.length} parallel chunks.`);
 for (const chunk of chunks) {
   console.log(`  chunk_${chunk.index}: frames ${chunk.frames} (${chunk.size} frames)`);
 }

@@ -34,6 +34,7 @@ jobs:
       chunks: ${{ steps.plan.outputs.chunks }}
       totalFrames: ${{ steps.plan.outputs.totalFrames }}
       chunkCount: ${{ steps.plan.outputs.chunkCount }}
+      fps: ${{ steps.plan.outputs.fps }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -161,7 +162,6 @@ jobs:
             --concurrency=2 \
             --scale="$SCALE" \
             --codec=h264 \
-            --enforce-audio-track \
             --frames="${{ matrix.chunk.frames }}"
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 "out/chunk_${{ matrix.chunk.index }}.mp4"
 
@@ -213,11 +213,26 @@ jobs:
             -c copy -movflags +faststart out/final.mp4
 
           total="${{ needs.prepare.outputs.totalFrames }}"
+          fps="${{ needs.prepare.outputs.fps }}"
           actual=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of default=nw=1:nk=1 out/final.mp4)
+          avg_rate=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of default=nw=1:nk=1 out/final.mp4)
+          raw_rate=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 out/final.mp4)
+          duration=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 out/final.mp4)
+          expected_duration=$(awk -v n="$total" -v f="$fps" 'BEGIN { printf "%.6f", n / f }')
           echo "Expected frames: $total, stitched frames: $actual"
-          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 out/final.mp4
+          echo "Frame rate: avg=$avg_rate raw=$raw_rate (expected ${fps}/1)"
+          echo "Duration: ${duration}s (expected ${expected_duration}s)"
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames -of default=nw=1 out/final.mp4
           if [ "$actual" != "$total" ]; then
             echo "Frame count mismatch. The stitched video is incomplete."
+            exit 1
+          fi
+          if [ "$avg_rate" != "${fps}/1" ] || [ "$raw_rate" != "${fps}/1" ]; then
+            echo "Frame rate mismatch. Expected ${fps}/1 fps."
+            exit 1
+          fi
+          if ! awk -v d="$duration" -v e="$expected_duration" 'BEGIN { diff = d - e; if (diff < 0) diff = -diff; exit (diff > 0.05) }'; then
+            echo "Duration mismatch. Expected ${expected_duration}s."
             exit 1
           fi
 
