@@ -25,7 +25,7 @@ export const STYLE = {
     vignette: "#05070F",
   },
   cinematic: {
-    exposure: 1.1,
+    exposure: 1.15,
     bloomThreshold: 0.72,
     bloomIntensity: 0.5,
     bloomRadius: 0.7,
@@ -39,7 +39,7 @@ export const STYLE = {
     shadowMap: 1024,
   },
   lighting: {
-    ambient: { color: "#5F72B4", intensity: 0.42 },
+    ambient: { color: "#5F72B4", intensity: 0.55 },
     hemisphere: { skyColor: "#A6C4FF", groundColor: "#5A3B2B", intensity: 0.72 },
     key: {
       color: "#FFD9A6",
@@ -216,7 +216,7 @@ export const STYLE = {
     letterSpacing: "-0.015em",
     lineHeight: 1,
     textShadow: "0 7px 0 rgba(0,0,0,0.55), 0 12px 26px rgba(0,0,0,0.5)",
-    positionTopPercent: 63.5,
+    positionTopPercent: 78,
     maxWidthPercent: 88,
     pop: {
       fromScale: 0.86,

@@ -6,7 +6,6 @@ import { ACESFilmicToneMapping } from "three";
 import { ThreeCanvas } from "@remotion/three";
 import {
   AbsoluteFill,
-  interpolate,
   spring,
   useCurrentFrame,
   useVideoConfig,
@@ -134,10 +133,8 @@ const Captions: React.FC = () => {
     fps,
     config: captions.pop.spring,
   });
-  const opacity = interpolate(localFrame, [0, captions.pop.fadeInFrames], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  // Snap every word to full opacity on frame 0 (no translucent mid-fade).
+  const opacity = 1;
   const scale = Math.min(
     captions.pop.maxScale,
     captions.pop.fromScale + captions.pop.overshoot * pop,

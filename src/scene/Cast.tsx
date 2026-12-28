@@ -227,6 +227,21 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     head.add(decal);
   }
 
+  // Re-parent arms onto the torso shoulder pivot so they follow torso motion
+  // (fixes detached/floating arms, e.g. Mr. Vance's left arm).
+  const torsoObj = root.getObjectByName(prefix + "_Torso");
+  const armLObj = root.getObjectByName(prefix + "_Arm_L");
+  const armRObj = root.getObjectByName(prefix + "_Arm_R");
+  if (torsoObj) {
+    for (const arm of [armLObj, armRObj]) {
+      if (arm && arm.parent !== torsoObj) {
+        const offset = arm.position.clone().sub(torsoObj.position);
+        torsoObj.add(arm);
+        arm.position.copy(offset);
+      }
+    }
+  }
+
   let heldBook: THREE.Object3D | null = null;
   let heldPage: THREE.Object3D | null = null;
   if (def.key === "scholar") {

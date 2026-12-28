@@ -151,10 +151,10 @@ const VANCE_DEF: ActorDef = {
 };
 
 const RESIDENT_DEF: ActorDef = {
-  key: "noob",
-  prefix: "Noob",
-  file: "models/noob.glb",
-  face: "noob",
+  key: "scholar",
+  prefix: "Scholar",
+  file: "models/scholar.glb",
+  face: "scholar",
   position: [0, 0, 0],
   rotationY: 0,
   scale: 0.765,
@@ -192,7 +192,7 @@ const DressedCharacter: React.FC<{
   }, [root, def]);
 
   const shot = getShot(frame);
-  const expr = shot.expression as "smile" | "worried" | "shocked" | "neutral" | "soft_smile";
+  const expr = shot.expression as "smile" | "worried" | "shocked" | "neutral" | "soft_smile" | "angry" | "scared" | "sad" | "eyes-closed";
   const blink = frame % 105 < 3;
   const t = frame / FPS;
   const isPorch = shot.scene === "porch_morning" || shot.scene === "porch_night";
@@ -453,10 +453,18 @@ const PorchNight: React.FC<{ frame: number }> = ({ frame }) => {
           </mesh>
         </group>
       ))}
-      {/* porch lamp */}
+      {/* porch lamp: bracket + housing + glowing glass */}
+      <mesh position={[0, 2.6, -0.95]} castShadow>
+        <boxGeometry args={[0.06, 0.35, 0.06]} />
+        <meshStandardMaterial color="#1A1208" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 2.35, -0.95]} castShadow>
+        <boxGeometry args={[0.22, 0.28, 0.22]} />
+        <meshStandardMaterial color="#2A1B12" roughness={0.6} />
+      </mesh>
       <mesh position={[0, 2.35, -0.95]}>
-        <boxGeometry args={[0.15, 0.2, 0.15]} />
-        <meshStandardMaterial color="#E8DCC8" roughness={0.5} />
+        <boxGeometry args={[0.16, 0.22, 0.16]} />
+        <meshStandardMaterial color="#FFE8B0" emissive="#FFCB77" emissiveIntensity={lampOn ? 2.4 : 0.2} toneMapped={false} />
       </mesh>
       {lampOn && <pointLight position={[0, 2.35, -0.95]} color="#ffcb77" intensity={4.5} distance={8} decay={2} />}
       {/* side railings */}
@@ -556,22 +564,17 @@ const VanceRoom: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       {/* Vance */}
       <DressedCharacter def={VANCE_DEF} position={[-0.3, 0, -0.5]} rotationY={0.3} frame={frame} idle={0.6} />
-      {/* broom in right hand, angled outward & downward, bristles on floor */}
-      <group position={[0.75, 0.52, -0.3]} rotation={[0, 0, Math.atan2(0.4, 0.96)]}>
-        <mesh castShadow position={[0, 0, 0]}>
-          <cylinderGeometry args={[0.04, 0.04, 1.05, 8]} />
+      {/* broom attached to right hand pivot, bristles touching floor */}
+      <group position={[1.0, 1.6, -0.15]} rotation={[0.35, 0.3, 0.1]}>
+        <mesh castShadow position={[0, -0.55, 0]}>
+          <cylinderGeometry args={[0.04, 0.04, 1.1, 8]} />
           <meshStandardMaterial color="#6B3D27" roughness={0.8} />
         </mesh>
+        <mesh castShadow position={[0, -1.12, 0]}>
+          <boxGeometry args={[0.7, 0.12, 0.18]} />
+          <meshStandardMaterial color="#D2A65A" roughness={0.9} />
+        </mesh>
       </group>
-      <mesh position={[0.95, 0.04, -0.3]} castShadow>
-        <boxGeometry args={[0.7, 0.12, 0.16]} />
-        <meshStandardMaterial color="#D2A65A" roughness={0.9} />
-      </mesh>
-      {/* handle upper from hand */}
-      <mesh position={[0.55, 1.0, -0.3]} castShadow>
-        <sphereGeometry args={[0.05, 8, 6]} />
-        <meshStandardMaterial color="#6B3D27" roughness={0.8} />
-      </mesh>
       {/* dusty boot prints */}
       {[0.4, 0.6, 0.9, 1.2].map((x, i) => (
         <BootPrintIndent key={i} position={[x, 0, -0.2 + i * 0.2]} rotationY={0.1} />
@@ -853,8 +856,17 @@ const Bedroom: React.FC<{ frame: number }> = ({ frame }) => {
         <boxGeometry args={[0.7, 0.7, 0.7]} />
         <meshStandardMaterial map={woodTex} roughness={0.6} />
       </mesh>
-      <mesh position={[2.2, 1.05, -2.5]}>
-        <coneGeometry args={[0.22, 0.4, 16]} />
+      {/* lamp base, stem, shade resting on nightstand */}
+      <mesh position={[2.2, 0.74, -2.5]} castShadow>
+        <cylinderGeometry args={[0.12, 0.16, 0.08, 16]} />
+        <meshStandardMaterial color="#3A2418" roughness={0.6} />
+      </mesh>
+      <mesh position={[2.2, 1.0, -2.5]} castShadow>
+        <cylinderGeometry args={[0.05, 0.05, 0.5, 12]} />
+        <meshStandardMaterial color="#8A6A3A" roughness={0.5} />
+      </mesh>
+      <mesh position={[2.2, 1.32, -2.5]}>
+        <coneGeometry args={[0.26, 0.3, 16]} />
         <meshStandardMaterial color="#FFD9A6" emissive="#FFB45C" emissiveIntensity={2} toneMapped={false} />
       </mesh>
     </group>
@@ -872,6 +884,23 @@ const Doorknob: React.FC<{ frame: number }> = ({ frame }) => {
     <group>
       <color attach="background" args={["#0A0E20"]} />
       <pointLight position={[0, 1, 2]} color="#FFD9A6" intensity={8} distance={6} decay={2} />
+      {/* framed door panel with hinges */}
+      <mesh position={[-0.7, 1.3, -0.05]} castShadow>
+        <boxGeometry args={[0.08, 2.6, 0.12]} />
+        <meshStandardMaterial color="#2A1B12" roughness={0.6} />
+      </mesh>
+      <mesh position={[0.7, 1.3, -0.05]} castShadow>
+        <boxGeometry args={[0.08, 2.6, 0.12]} />
+        <meshStandardMaterial color="#2A1B12" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 2.65, -0.05]} castShadow>
+        <boxGeometry args={[1.48, 0.12, 0.12]} />
+        <meshStandardMaterial color="#2A1B12" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.02, -0.05]} castShadow>
+        <boxGeometry args={[1.48, 0.06, 0.12]} />
+        <meshStandardMaterial color="#2A1B12" roughness={0.6} />
+      </mesh>
       {/* rosette */}
       <mesh position={[0, 1.0, 0]}>
         <cylinderGeometry args={[0.35, 0.35, 0.04, 32]} />
@@ -935,6 +964,11 @@ const HallwayWet: React.FC<{ frame: number }> = ({ frame }) => {
       <mesh position={[-1.6, 1.0, -1.2]} castShadow>
         <boxGeometry args={[0.8, 2.0, 0.6]} />
         <meshStandardMaterial color="#2A2418" roughness={0.8} />
+      </mesh>
+      {/* stairs at end of hall */}
+      <mesh position={[2.6, 0.4, -4.0]} castShadow receiveShadow>
+        <boxGeometry args={[1.6, 0.8, 2.0]} />
+        <meshStandardMaterial color="#3A2418" roughness={0.7} />
       </mesh>
       <mesh position={[-1.6, 1.0, -0.9]} castShadow>
         <boxGeometry args={[0.7, 1.8, 0.05]} />

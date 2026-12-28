@@ -507,7 +507,7 @@ const smile = (ctx: Ctx, y: number, halfWidth: number, depth: number, width = 17
   ctx.stroke();
 };
 
-export type FaceExpression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile";
+export type FaceExpression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile" | "angry" | "scared" | "sad" | "eyes-closed";
 
 export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "smile"): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(512, 512);
@@ -516,17 +516,35 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
   ctx.lineJoin = "round";
 
   if (kind === "hero") {
-    const shocked = expression === "shocked";
-    const worried = expression === "worried";
+    const shocked = expression === "shocked" || expression === "scared";
+    const worried = expression === "worried" || expression === "sad";
+    const eyesClosed = expression === "eyes-closed";
+    const angry = expression === "angry";
     const eyeRx = shocked ? 74 : 62;
     const eyeRy = shocked ? 84 : 72;
     const pupilR = shocked ? 20 : 17;
-    eye(ctx, 162, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
-    eye(ctx, 350, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
+    if (eyesClosed) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(90, 228);
+      ctx.lineTo(234, 228);
+      ctx.moveTo(278, 228);
+      ctx.lineTo(422, 228);
+      ctx.stroke();
+    } else {
+      eye(ctx, 162, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
+      eye(ctx, 350, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
+    }
     // brows
-    if (worried || shocked) {
-      brow(ctx, 86, 120, 162, 90, 236, 118);
-      brow(ctx, 276, 118, 352, 90, 428, 120);
+    if (worried || shocked || angry) {
+      if (angry) {
+        brow(ctx, 86, 100, 162, 130, 236, 100);
+        brow(ctx, 276, 100, 352, 130, 428, 100);
+      } else {
+        brow(ctx, 86, 120, 162, 90, 236, 118);
+        brow(ctx, 276, 118, 352, 90, 428, 120);
+      }
     } else {
       brow(ctx, 86, 140, 162, 100, 236, 132);
       brow(ctx, 276, 132, 352, 100, 428, 142);
@@ -545,6 +563,13 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
       ctx.lineWidth = 13;
       ctx.beginPath();
       ctx.ellipse(256, 372, 26, 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (angry) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(180, 392);
+      ctx.quadraticCurveTo(256, 336, 332, 392);
       ctx.stroke();
     } else if (worried) {
       ctx.strokeStyle = INK;
@@ -660,18 +685,22 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
     ctx.quadraticCurveTo(256, 440, 276, 430);
     ctx.stroke();
   } else if (kind === "wizard") {
+    const angry = expression === "angry";
+    const worried = expression === "worried" || expression === "sad";
+    const scared = expression === "scared" || expression === "shocked";
     // Bushy white brows.
     ctx.fillStyle = "#EDE6DB";
     ctx.strokeStyle = INK;
     ctx.lineWidth = 10;
     for (const side of [-1, 1]) {
+      const tilt = angry ? side * 0.34 : worried ? -side * 0.26 : side * 0.22;
       ctx.beginPath();
-      ctx.ellipse(256 + side * 94, 160, 62, 24, side * 0.22, 0, Math.PI * 2);
+      ctx.ellipse(256 + side * 94, angry ? 176 : 160, 62, 24, tilt, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
-    eye(ctx, 160, 240, 48, 52, 2, 2, 12, 13);
-    eye(ctx, 352, 240, 48, 52, 2, 2, 12, 13);
+    eye(ctx, 160, 240, scared ? 58 : 48, scared ? 66 : 52, 2, 2, 12, 13);
+    eye(ctx, 352, 240, scared ? 58 : 48, scared ? 66 : 52, 2, 2, 12, 13);
     // Half-moon gold spectacles resting under the eyes.
     ctx.strokeStyle = "#C99A3D";
     ctx.lineWidth = 11;
@@ -685,7 +714,28 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
     ctx.moveTo(216, 252);
     ctx.lineTo(296, 252);
     ctx.stroke();
-    smile(ctx, 376, 44, 34, 14);
+    ctx.strokeStyle = INK;
+    if (angry) {
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(194, 392);
+      ctx.quadraticCurveTo(256, 344, 318, 392);
+      ctx.stroke();
+    } else if (scared) {
+      ctx.lineWidth = 14;
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(256, 372, 24, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (worried) {
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(200, 372);
+      ctx.quadraticCurveTo(256, 356, 312, 372);
+      ctx.stroke();
+    } else {
+      smile(ctx, 376, 44, 34, 14);
+    }
   } else {
     // Classic happy noob.
     eye(ctx, 166, 232, 56, 68, 0, 3, 15, 14);
