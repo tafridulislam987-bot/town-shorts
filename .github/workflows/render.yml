@@ -20,7 +20,7 @@ on:
         required: false
         default: "false"
       preview_stills:
-        description: "Render 6 still frames (one per story set) into a contact sheet instead of the full video"
+        description: "Render 8 preview still frames into a contact sheet instead of the full video"
         required: false
         default: "false"
   push:
@@ -383,7 +383,7 @@ jobs:
           if-no-files-found: error
 
   preview:
-    name: Render 6 preview stills
+    name: Render 8 preview stills
     if: ${{ github.event.inputs.preview_stills == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -418,6 +418,7 @@ jobs:
         with:
           name: voice
           path: voice
+        continue-on-error: true
 
       - name: Sync captions to voice timings
         run: |
@@ -440,22 +441,86 @@ jobs:
           set -euo pipefail
           mkdir -p out
           python - <<'PY'
-          import json, os
+          import json, os, re, math
           fps = 30
-          path = 'voice/timings.json'
-          words = []
-          if os.path.exists(path):
-              data = json.load(open(path))
-              words = data.get('words', [])
+          try:
+              style = open('src/styleConfig.ts').read()
+              m = re.search(r'export const FPS\s*=\s*(\d+)\s*;', style)
+              if m:
+                  fps = int(m.group(1))
+          except Exception:
+              pass
+
+          # Prefer freshly downloaded voice timings; otherwise fall back to the
+          # committed generated TS modules.
+          items = []  # list of (word, frame)
+          duration_frames = None
+          timing_path = None
+          for cand in ['voice/timings.json', 'out/timings.json']:
+              if os.path.exists(cand):
+                  timing_path = cand
+                  break
+          if timing_path is not None:
+              data = json.load(open(timing_path))
+              for w in data.get('words', []):
+                  word = str(w.get('word', '')).strip()
+                  if not word:
+                      continue
+                  try:
+                      frame = int(round(float(w['start']) * fps))
+                  except Exception:
+                      continue
+                  items.append((word, frame))
+              entries = data.get('words', [])
+              if entries:
+                  try:
+                      last_end = float(entries[-1].get('end', 0))
+                      duration_frames = int(math.ceil((last_end + 1.0) * fps))
+                  except Exception:
+                      pass
+          else:
+              ts_path = 'src/timings.generated.ts'
+              dur_path = 'src/duration.generated.ts'
+              words = []
+              starts = []
+              if os.path.exists(ts_path):
+                  txt = open(ts_path).read()
+                  wm = re.search(r'TIMING_WORDS[^=]*=\s*(\[.*?\]);', txt, re.S)
+                  sm = re.search(r'TIMING_START_FRAMES[^=]*=\s*(\[.*?\]);', txt, re.S)
+                  if wm:
+                      try:
+                          words = json.loads(wm.group(1))
+                      except Exception:
+                          words = []
+                  if sm:
+                      try:
+                          starts = json.loads(sm.group(1))
+                      except Exception:
+                          starts = []
+                  for i, w in enumerate(words):
+                      frame = starts[i] if i < len(starts) else None
+                      if frame is None:
+                          continue
+                      try:
+                          frame = int(frame)
+                      except Exception:
+                          continue
+                      items.append((str(w).strip(), frame))
+              if os.path.exists(dur_path):
+                  dtxt = open(dur_path).read()
+                  dm = re.search(r'DURATION_FRAMES\s*=\s*(\d+)', dtxt)
+                  if dm:
+                      duration_frames = int(dm.group(1))
+          if duration_frames is None:
+              duration_frames = 3645
+
           def find(needle, fb):
               n = needle.lower()
-              for w in words:
-                  if n in str(w.get('word', '')).lower():
-                      try:
-                          return int(round(float(w['start']) * fps))
-                      except Exception:
-                          pass
+              for word, frame in items:
+                  if n in word.lower():
+                      return frame
               return fb
+
           anchors = [
               find('town', 0),
               find('Vance', 600),
@@ -469,13 +534,13 @@ jobs:
           for i in range(1, len(anchors)):
               if anchors[i] <= anchors[i-1]:
                   anchors[i] = anchors[i-1] + 1
-          anchors = [max(0, a) for a in anchors]
+          anchors = [min(duration_frames - 1, max(0, a)) for a in anchors]
           with open('out/still_frames.txt', 'w') as f:
               f.write(' '.join(str(a) for a in anchors))
           print('still frames:', anchors)
           PY
 
-      - name: Render 6 still frames
+      - name: Render 8 still frames
         run: |
           set -euo pipefail
           mkdir -p out/stills
