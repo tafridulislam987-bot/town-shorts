@@ -24,3 +24,10 @@ const content = `// Auto-generated from out/timings.json by scripts/timings-to-t
 
 writeFileSync(output, content);
 console.log(`Wrote ${output}: ${words.length} timed words at ${fps} fps.`);
+
+// Also write the dynamic duration module used by src/Root.tsx.
+const lastEnd = wordEntries.length ? Number(wordEntries[wordEntries.length - 1].end) : 0;
+const durationFrames = Math.max(1, Math.ceil((lastEnd + 1.0) * fps));
+const durationContent = `// Auto-generated from out/timings.json by scripts/timings-to-ts.mjs. Do not edit by hand.\nexport const DURATION_FRAMES = ${durationFrames};\n`;
+writeFileSync("src/duration.generated.ts", durationContent);
+console.log(`Wrote src/duration.generated.ts: ${durationFrames} frames (${(durationFrames / fps).toFixed(2)}s).`);

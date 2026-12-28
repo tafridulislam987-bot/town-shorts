@@ -13,9 +13,6 @@ import {
 } from "remotion";
 import { STYLE } from "./styleConfig";
 import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
-import { Cast } from "./scene/Cast";
-import { SceneProps } from "./scene/Props";
-import { Room } from "./scene/Room";
 import { toVec3 } from "./scene/utils";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -25,7 +22,7 @@ const CameraRig: React.FC = () => {
   const activeCamera = useThree((state) => state.camera) as PerspectiveCamera;
   const shots = STYLE.camera.shots;
   const shotFrames = STYLE.camera.shotFrames;
-  const shotIndex = Math.min(shots.length - 1, Math.floor(frame / shotFrames));
+  const shotIndex = Math.floor(frame / shotFrames) % shots.length;
   const localFrame = frame - shotIndex * shotFrames;
   const progress = Math.min(1, localFrame / (shotFrames - 1));
   const shot = shots[shotIndex];
@@ -157,7 +154,6 @@ const Captions: React.FC = () => {
 };
 
 export const MainShort: React.FC = () => {
-  const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const cinematic = STYLE.cinematic;
   const firstShot = STYLE.camera.shots[0];
@@ -184,9 +180,11 @@ export const MainShort: React.FC = () => {
       >
         <Lighting />
         <CameraRig />
-        <Room />
-        <Cast frame={frame} />
-        <SceneProps frame={frame} />
+        {/* Minimal continuous-motion story floor so frames are never empty. */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -3]} receiveShadow>
+          <planeGeometry args={[40, 40]} />
+          <meshStandardMaterial color="#0B1020" roughness={0.6} metalness={0.2} />
+        </mesh>
 
         <EffectComposer multisampling={0}>
           <Bloom

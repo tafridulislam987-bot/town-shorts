@@ -119,7 +119,7 @@ def main() -> None:
             "-i",
             raw_path,
             "-filter:a",
-            "atempo=1.12",
+            "atempo=1.18",
             out_path,
         ],
         check=True,

@@ -1,7 +1,8 @@
 import React from "react";
 import { Composition } from "remotion";
 import { MainShort } from "./MainShort";
-import { DURATION_FRAMES, FPS } from "./styleConfig";
+import { FPS } from "./styleConfig";
+import { DURATION_FRAMES } from "./duration.generated";
 
 export const RemotionRoot: React.FC = () => {
   return (
