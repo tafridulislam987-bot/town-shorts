@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { staticFile } from "remotion";
 import { useCurrentFrame } from "remotion";
 import { FPS } from "../styleConfig";
-import { getShot, getShotProgress } from "./shots";
+import { getShotAtFrame as getShot, getShotProgress } from "./shots";
 import { makeFaceTexture } from "./textures";
 import { applyPose, CharacterPose } from "./Cast";
 import { ActorDef, dressActor } from "./Cast";
@@ -592,17 +592,17 @@ const VanceYardBroom: React.FC<{ frame: number }> = () => {
         <planeGeometry args={[20, 20]} />
         <meshStandardMaterial color="#2A6A3A" roughness={0.9} />
       </mesh>
-      {/* snapped broom half A */}
-      <mesh position={[-0.45, 0.05, 0.1]} rotation={[0.2, 0.3, 0.1]} castShadow>
+      {/* snapped broom half A (laid flat) */}
+      <mesh position={[-0.45, 0.05, 0.1]} rotation={[Math.PI / 2, 0, 0.3]} castShadow>
         <cylinderGeometry args={[0.04, 0.04, 1.1, 8]} />
         <meshStandardMaterial color="#6B3D27" roughness={0.8} />
       </mesh>
-      {/* snapped broom half B + bristle */}
-      <mesh position={[0.55, 0.05, -0.15]} rotation={[0.3, 0.8, 0.2]} castShadow>
+      {/* snapped broom half B + bristle (laid flat) */}
+      <mesh position={[0.55, 0.05, -0.15]} rotation={[Math.PI / 2, 0, 0.8]} castShadow>
         <cylinderGeometry args={[0.04, 0.04, 0.9, 8]} />
         <meshStandardMaterial color="#6B3D27" roughness={0.8} />
       </mesh>
-      <mesh position={[0.55, 0.02, -0.15]} rotation={[0.3, 0.8, 0.2]}>
+      <mesh position={[0.55, 0.05, -0.15]} rotation={[Math.PI / 2, 0, 0.8]}>
         <boxGeometry args={[0.5, 0.06, 0.12]} />
         <meshStandardMaterial color="#8B5A3A" roughness={0.9} />
       </mesh>
@@ -624,7 +624,7 @@ const VanceWindowSnow: React.FC<{ frame: number }> = () => {
   void snowTex;
   return (
     <group>
-      <color attach="background" args={["#0a1226"]} />
+      <color attach="background" args={["#132242"]} />
       <hemisphereLight color="#3b5180" groundColor="#0a1226" intensity={0.6} />
       <directionalLight color="#9cb8f0" intensity={1.2} position={[2, 5, 3]} castShadow />
       {/* snow ground */}
@@ -653,6 +653,15 @@ const VanceWindowSnow: React.FC<{ frame: number }> = () => {
           <meshStandardMaterial color="#1A1208" />
         </mesh>
         <mesh position={[0, 0, 0]}>
+          <boxGeometry args={[2.4, 0.06, 0.04]} />
+          <meshStandardMaterial color="#1A1208" />
+        </mesh>
+        {/* mullion cross */}
+        <mesh position={[0, 1.2, 0]}>
+          <boxGeometry args={[0.06, 2.4, 0.04]} />
+          <meshStandardMaterial color="#1A1208" />
+        </mesh>
+        <mesh position={[0, 1.2, 0]}>
           <boxGeometry args={[2.4, 0.06, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
@@ -730,8 +739,8 @@ const Bedroom: React.FC<{ frame: number }> = ({ frame }) => {
         <boxGeometry args={[2.3, 0.2, 1.6]} />
         <meshStandardMaterial color="#3A5A8A" roughness={0.9} />
       </mesh>
-      {/* Jett reclined */}
-      <group position={[-0.55, 0.8, -1.25]} rotation={[-1.05, 0, 0]}>
+      {/* Jett reclined (head & shoulders at pillow, not feet) */}
+      <group position={[-0.55, 0.6, 0.6]} rotation={[-1.1, 0, 0]}>
         <DressedCharacter def={JETT_DEF} position={[0, 0, 0]} rotationY={0} frame={frame} idle={0.3} />
       </group>
       {/* photo prop for sad shot */}

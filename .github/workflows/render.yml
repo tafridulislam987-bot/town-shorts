@@ -459,8 +459,17 @@ jobs:
           npx tsc src/scene/shots.ts src/timings.generated.ts src/duration.generated.ts src/styleConfig.ts --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir /tmp/shots-check --noEmit false
           node - <<'JS'
           const fs = require('fs');
-          const { SHOTS, PREVIEW_SHOT_IDS } = require('/tmp/shots-check/scene/shots.js');
-          const ordered = PREVIEW_SHOT_IDS.map((id) => SHOTS.find((s) => s.id === id)).filter(Boolean);
+          const { SHOTS, PREVIEW_SHOT_IDS, getShotAtFrame } = require('/tmp/shots-check/scene/shots.js');
+          const ordered = PREVIEW_SHOT_IDS.map((id) => {
+            const s = SHOTS.find((x) => x.id === id);
+            if (!s) throw new Error('missing preview shot ' + id);
+            const renderFrame = s.startFrame + Math.floor((s.endFrame - s.startFrame) * 0.5);
+            const actual = getShotAtFrame(renderFrame);
+            if (!actual || actual.scene !== s.scene) {
+              throw new Error('preview frame/scene mismatch for ' + id + ': expected ' + s.scene + ', got ' + (actual && actual.scene) + ' at frame ' + renderFrame);
+            }
+            return s;
+          }).filter(Boolean);
           const frames = ordered.map((s) => s.startFrame + Math.floor((s.endFrame - s.startFrame) * 0.5));
           const labels = ordered.map((s) => `${s.index} ${s.scene} (${s.name})`);
           fs.writeFileSync('out/still_frames.txt', frames.join(' '));
@@ -474,7 +483,7 @@ jobs:
           mkdir -p out/stills
           i=0
           for f in $(cat out/still_frames.txt); do
-            npx remotion still "$COMPOSITION" "out/stills/still_${i}.png" --frame="$f" || true
+            npx remotion still "$COMPOSITION" "out/stills/still_${i}.png" --frame="$f"
             i=$((i+1))
           done
           ls -lh out/stills

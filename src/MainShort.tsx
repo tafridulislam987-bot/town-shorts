@@ -16,7 +16,7 @@ import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
 import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
 import { getSetIndex, SETS } from "./scene/sets";
-import { getShot, getShotProgress } from "./scene/shots";
+import { getShotAtFrame as getShot, getShotProgress } from "./scene/shots";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
