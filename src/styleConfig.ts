@@ -1,5 +1,7 @@
-// Shared look for "Midnight Academy" Roblox-style shorts.
-// Values come from the supplied Roblox reference images. Keep in sync with STYLE_SPEC.md.
+// Locked look for "Midnight Academy" Roblox-style shorts.
+// Values come from the supplied Roblox reference images and the approved 4-second sample.
+// Keep in sync with STYLE_SPEC.md. Lighting, camera, captions, cast blocking and
+// character proportions are all read from this file so future Shorts stay on-style.
 
 export const FPS = 30;
 export const DURATION_FRAMES = 120;
@@ -28,14 +30,157 @@ export const STYLE = {
     bloomThreshold: 0.72,
     bloomIntensity: 0.5,
     bloomRadius: 0.7,
+    bloomSmoothing: 0.28,
+    bloomResolutionScale: 0.5,
+    vignetteOffset: 0.28,
     vignetteDarkness: 0.68,
     fogColor: "#0A1024",
     fogNear: 20,
     fogFar: 52,
     shadowMap: 1024,
   },
+  lighting: {
+    ambient: { color: "#5F72B4", intensity: 0.42 },
+    hemisphere: { skyColor: "#A6C4FF", groundColor: "#5A3B2B", intensity: 0.72 },
+    key: {
+      color: "#FFD9A6",
+      intensity: 2.35,
+      position: [5.5, 10, 9] as [number, number, number],
+      shadows: {
+        mapSize: 1024,
+        left: -9,
+        right: 9,
+        top: 9,
+        bottom: -7,
+        near: 1,
+        far: 42,
+        bias: -0.0004,
+        normalBias: 0.035,
+      },
+    },
+    rim: { color: "#78A8FF", intensity: 2.5, position: [-5, 7, -8] as [number, number, number] },
+    fill: { color: "#7E9BE8", intensity: 0.75, position: [-7, 5, 7] as [number, number, number] },
+    overhead: {
+      color: "#FFCC8A",
+      intensity: 20,
+      position: [0, 7.5, 4.5] as [number, number, number],
+      distance: 14,
+      decay: 2,
+    },
+    practicals: {
+      lanterns: {
+        color: "#FFAD5A",
+        intensity: 12,
+        position: [0.2, 7.4, -1.35] as [number, number, number],
+        distance: 14,
+        decay: 2,
+      },
+      cake: {
+        color: "#FFC57A",
+        intensity: 3.5,
+        position: [0.1, 3.25, 0.25] as [number, number, number],
+        distance: 5.5,
+        decay: 2,
+      },
+      orb: { color: "#58D8FF", intensity: 1.1, flashBoost: 4.8, distance: 9, decay: 2 },
+      crystals: {
+        color: "#4FC6FF",
+        intensity: 18,
+        flashBoost: 8,
+        position: [0.2, 2.35, 0.8] as [number, number, number],
+        distance: 9,
+        decay: 2,
+      },
+      treeCanopy: {
+        color: "#FF9A45",
+        intensity: 18,
+        position: [0, 7.3, -5.3] as [number, number, number],
+        distance: 12,
+        decay: 2,
+      },
+    },
+  },
+  character: {
+    // Mirrors the rig constants in blender/roblox_characters.py (Blender Z-up, 1 unit = one block step).
+    proportions: {
+      legs: { width: 0.92, depth: 1.02, height: 1.8, x: 0.5, hipY: 1.8, bevel: 0.075 },
+      torso: { width: 2.0, depth: 1.0, height: 1.7, centerY: 2.65, bevel: 0.07 },
+      arms: { width: 0.86, depth: 0.92, height: 1.65, x: 1.43, shoulderY: 3.42, bevel: 0.07 },
+      head: { radius: 0.69, height: 1.2, centerY: 4.1, bevel: 0.16, bevelSegments: 4, radialSegments: 48 },
+    },
+    faceDecal: { radius: 0.702, height: 0.8, arc: 1.12, offsetY: 0.02, textureSize: 512 },
+    materials: {
+      cloth: { roughness: 0.66, metalness: 0 },
+      knightArmor: { roughness: 0.36, metalness: 0.5 },
+      gold: { roughness: 0.27, metalness: 0.85 },
+    },
+    glb: ["hero", "mage", "scholar", "knight", "wizard", "noob"],
+  },
+  cast: [
+    {
+      key: "hero",
+      prefix: "Hero",
+      file: "models/hero.glb",
+      face: "hero",
+      position: [0, 0, 0.9] as [number, number, number],
+      rotationY: 0.02,
+      scale: 0.9,
+      phase: 0,
+    },
+    {
+      key: "mage",
+      prefix: "Mage",
+      file: "models/mage.glb",
+      face: "mage",
+      position: [-1.52, 0, 0.05] as [number, number, number],
+      rotationY: 0.24,
+      scale: 0.86,
+      phase: 1.2,
+    },
+    {
+      key: "scholar",
+      prefix: "Scholar",
+      file: "models/scholar.glb",
+      face: "scholar",
+      position: [1.55, 0, 0.15] as [number, number, number],
+      rotationY: -0.22,
+      scale: 0.86,
+      phase: 2.4,
+    },
+    {
+      key: "knight",
+      prefix: "Knight",
+      file: "models/knight.glb",
+      face: "knight",
+      position: [2.55, 1.03, -4.85] as [number, number, number],
+      rotationY: -0.28,
+      scale: 0.9,
+      phase: 3.1,
+    },
+    {
+      key: "wizard",
+      prefix: "Wizard",
+      file: "models/wizard.glb",
+      face: "wizard",
+      position: [-2.62, 1.03, -4.8] as [number, number, number],
+      rotationY: 0.3,
+      scale: 0.88,
+      phase: 4.2,
+    },
+    {
+      key: "noob",
+      prefix: "Noob",
+      file: "models/noob.glb",
+      face: "noob",
+      position: [1.0, 0.48, -4.15] as [number, number, number],
+      rotationY: -0.2,
+      scale: 0.95,
+      phase: 5.0,
+    },
+  ],
   camera: {
     // Three 40-frame shots. `push` is the fraction of the distance to `look` that the camera travels.
+    shotFrames: 40,
     shots: [
       {
         name: "wide-establishing",
@@ -64,9 +209,22 @@ export const STYLE = {
     words: ["Every", "midnight", "the", "academy", "comes", "alive"],
     wordStartFrames: [0, 20, 40, 60, 80, 100],
     font: "Poppins, 'Arial Black', sans-serif",
+    fontWeight: 900,
     fontSize: 104,
+    color: "#FFFFFF",
+    strokeColor: "#000000",
     strokePx: 18,
+    letterSpacing: "-0.015em",
+    lineHeight: 1,
+    textShadow: "0 7px 0 rgba(0,0,0,0.55), 0 12px 26px rgba(0,0,0,0.5)",
     positionTopPercent: 63.5,
     maxWidthPercent: 88,
+    pop: {
+      fromScale: 0.86,
+      overshoot: 0.16,
+      maxScale: 1.045,
+      fadeInFrames: 2,
+      spring: { damping: 14, stiffness: 210, mass: 0.55 },
+    },
   },
 } as const;

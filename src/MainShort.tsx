@@ -15,8 +15,7 @@ import { STYLE } from "./styleConfig";
 import { Cast } from "./scene/Cast";
 import { SceneProps } from "./scene/Props";
 import { Room } from "./scene/Room";
-
-const SHOT_FRAMES = 40;
+import { toVec3 } from "./scene/utils";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -24,9 +23,10 @@ const CameraRig: React.FC = () => {
   const frame = useCurrentFrame();
   const activeCamera = useThree((state) => state.camera) as PerspectiveCamera;
   const shots = STYLE.camera.shots;
-  const shotIndex = Math.min(shots.length - 1, Math.floor(frame / SHOT_FRAMES));
-  const localFrame = frame - shotIndex * SHOT_FRAMES;
-  const progress = Math.min(1, localFrame / (SHOT_FRAMES - 1));
+  const shotFrames = STYLE.camera.shotFrames;
+  const shotIndex = Math.min(shots.length - 1, Math.floor(frame / shotFrames));
+  const localFrame = frame - shotIndex * shotFrames;
+  const progress = Math.min(1, localFrame / (shotFrames - 1));
   const shot = shots[shotIndex];
   const push = progress * shot.push;
 
@@ -43,39 +43,48 @@ const CameraRig: React.FC = () => {
 
 const Lighting: React.FC = () => {
   const c = STYLE.cinematic;
+  const l = STYLE.lighting;
+  const shadows = l.key.shadows;
+
   return (
     <>
       <color attach="background" args={[c.fogColor]} />
       <fog attach="fog" args={[c.fogColor, c.fogNear, c.fogFar]} />
 
       {/* Cool ambient base so shadow sides stay readable. */}
-      <ambientLight intensity={0.42} color="#5F72B4" />
-      <hemisphereLight color="#A6C4FF" groundColor="#5A3B2B" intensity={0.72} />
+      <ambientLight intensity={l.ambient.intensity} color={l.ambient.color} />
+      <hemisphereLight color={l.hemisphere.skyColor} groundColor={l.hemisphere.groundColor} intensity={l.hemisphere.intensity} />
 
       {/* Warm key from the upper right front. */}
       <directionalLight
-        position={[5.5, 10, 9]}
-        color={STYLE.colors.warmKey}
-        intensity={2.35}
+        position={toVec3(l.key.position)}
+        color={l.key.color}
+        intensity={l.key.intensity}
         castShadow
-        shadow-mapSize-width={c.shadowMap}
-        shadow-mapSize-height={c.shadowMap}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={9}
-        shadow-camera-bottom={-7}
-        shadow-camera-near={1}
-        shadow-camera-far={42}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.035}
+        shadow-mapSize-width={shadows.mapSize}
+        shadow-mapSize-height={shadows.mapSize}
+        shadow-camera-left={shadows.left}
+        shadow-camera-right={shadows.right}
+        shadow-camera-top={shadows.top}
+        shadow-camera-bottom={shadows.bottom}
+        shadow-camera-near={shadows.near}
+        shadow-camera-far={shadows.far}
+        shadow-bias={shadows.bias}
+        shadow-normalBias={shadows.normalBias}
       />
 
       {/* Cool rim from behind-left and a soft cool fill from the left. */}
-      <directionalLight position={[-5, 7, -8]} color={STYLE.colors.coolRim} intensity={2.5} />
-      <directionalLight position={[-7, 5, 7]} color="#7E9BE8" intensity={0.75} />
+      <directionalLight position={toVec3(l.rim.position)} color={l.rim.color} intensity={l.rim.intensity} />
+      <directionalLight position={toVec3(l.fill.position)} color={l.fill.color} intensity={l.fill.intensity} />
 
       {/* Soft overhead fill for faces. */}
-      <pointLight position={[0, 7.5, 4.5]} color="#FFCC8A" intensity={20} distance={14} decay={2} />
+      <pointLight
+        position={toVec3(l.overhead.position)}
+        color={l.overhead.color}
+        intensity={l.overhead.intensity}
+        distance={l.overhead.distance}
+        decay={l.overhead.decay}
+      />
     </>
   );
 };
@@ -83,8 +92,9 @@ const Lighting: React.FC = () => {
 const Captions: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const words = STYLE.captions.words;
-  const starts = STYLE.captions.wordStartFrames;
+  const captions = STYLE.captions;
+  const words = captions.words;
+  const starts = captions.wordStartFrames;
 
   let wordIndex = 0;
   for (let i = 0; i < words.length; i++) {
@@ -96,19 +106,22 @@ const Captions: React.FC = () => {
   const pop = spring({
     frame: localFrame,
     fps,
-    config: { damping: 14, stiffness: 210, mass: 0.55 },
+    config: captions.pop.spring,
   });
-  const opacity = interpolate(localFrame, [0, 2], [0, 1], {
+  const opacity = interpolate(localFrame, [0, captions.pop.fadeInFrames], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const scale = Math.min(1.045, 0.86 + 0.16 * pop);
+  const scale = Math.min(
+    captions.pop.maxScale,
+    captions.pop.fromScale + captions.pop.overshoot * pop,
+  );
 
   return (
     <div
       style={{
         position: "absolute",
-        top: `${STYLE.captions.positionTopPercent}%`,
+        top: `${captions.positionTopPercent}%`,
         left: 0,
         right: 0,
         display: "flex",
@@ -118,20 +131,20 @@ const Captions: React.FC = () => {
     >
       <div
         style={{
-          color: "#FFFFFF",
-          fontSize: STYLE.captions.fontSize,
-          fontWeight: 900,
-          fontFamily: STYLE.captions.font,
-          letterSpacing: "-0.015em",
-          lineHeight: 1,
-          WebkitTextStroke: `${STYLE.captions.strokePx}px #000000`,
+          color: captions.color,
+          fontSize: captions.fontSize,
+          fontWeight: captions.fontWeight,
+          fontFamily: captions.font,
+          letterSpacing: captions.letterSpacing,
+          lineHeight: captions.lineHeight,
+          WebkitTextStroke: `${captions.strokePx}px ${captions.strokeColor}`,
           paintOrder: "stroke fill",
-          textShadow: "0 7px 0 rgba(0,0,0,0.55), 0 12px 26px rgba(0,0,0,0.5)",
+          textShadow: captions.textShadow,
           opacity,
           transform: `scale(${scale.toFixed(4)})`,
           transformOrigin: "center center",
           textAlign: "center",
-          maxWidth: `${STYLE.captions.maxWidthPercent}%`,
+          maxWidth: `${captions.maxWidthPercent}%`,
           whiteSpace: "nowrap",
         }}
       >
@@ -144,10 +157,11 @@ const Captions: React.FC = () => {
 export const MainShort: React.FC = () => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
+  const cinematic = STYLE.cinematic;
   const firstShot = STYLE.camera.shots[0];
 
   return (
-    <AbsoluteFill style={{ backgroundColor: STYLE.cinematic.fogColor }}>
+    <AbsoluteFill style={{ backgroundColor: cinematic.fogColor }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@900&display=swap');`}</style>
 
       <ThreeCanvas
@@ -156,14 +170,14 @@ export const MainShort: React.FC = () => {
         shadows
         gl={{
           toneMapping: ACESFilmicToneMapping,
-          toneMappingExposure: STYLE.cinematic.exposure,
+          toneMappingExposure: cinematic.exposure,
           antialias: true,
         }}
         camera={{
           fov: firstShot.fov,
           near: 0.1,
           far: 140,
-          position: [firstShot.from[0], firstShot.from[1], firstShot.from[2]],
+          position: toVec3(firstShot.from),
         }}
       >
         <Lighting />
@@ -175,13 +189,13 @@ export const MainShort: React.FC = () => {
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur
-            resolutionScale={0.5}
-            luminanceThreshold={STYLE.cinematic.bloomThreshold}
-            luminanceSmoothing={0.28}
-            intensity={STYLE.cinematic.bloomIntensity}
-            radius={STYLE.cinematic.bloomRadius}
+            resolutionScale={cinematic.bloomResolutionScale}
+            luminanceThreshold={cinematic.bloomThreshold}
+            luminanceSmoothing={cinematic.bloomSmoothing}
+            intensity={cinematic.bloomIntensity}
+            radius={cinematic.bloomRadius}
           />
-          <Vignette eskil={false} offset={0.28} darkness={STYLE.cinematic.vignetteDarkness} />
+          <Vignette eskil={false} offset={cinematic.vignetteOffset} darkness={cinematic.vignetteDarkness} />
         </EffectComposer>
       </ThreeCanvas>
 
@@ -197,4 +211,3 @@ export const MainShort: React.FC = () => {
     </AbsoluteFill>
   );
 };
-

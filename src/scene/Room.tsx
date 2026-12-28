@@ -9,7 +9,7 @@ import {
   makeStoneTexture,
   makeWindowTexture,
 } from "./textures";
-import { mulberry32 } from "./utils";
+import { mulberry32, toVec3 } from "./utils";
 
 type Vec3 = [number, number, number];
 
@@ -646,7 +646,13 @@ const EnchantedTree: React.FC = () => {
       </points>
 
       {/* Warm glow coming up through the leaves. */}
-      <pointLight position={[0, 7.3, -5.3]} color="#FF9A45" intensity={18} distance={12} decay={2} />
+      <pointLight
+        position={toVec3(STYLE.lighting.practicals.treeCanopy.position)}
+        color={STYLE.lighting.practicals.treeCanopy.color}
+        intensity={STYLE.lighting.practicals.treeCanopy.intensity}
+        distance={STYLE.lighting.practicals.treeCanopy.distance}
+        decay={STYLE.lighting.practicals.treeCanopy.decay}
+      />
     </group>
   );
 };

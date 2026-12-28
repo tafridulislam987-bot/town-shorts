@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { useLoader } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { staticFile } from "remotion";
-import { FPS } from "../styleConfig";
+import { FPS, STYLE } from "../styleConfig";
 import {
   makeArmTexture,
   makeBookPageTexture,
@@ -28,72 +28,15 @@ type ActorDef = {
   phase: number;
 };
 
-const ACTORS: ActorDef[] = [
-  {
-    key: "hero",
-    prefix: "Hero",
-    file: "models/hero.glb",
-    face: "hero",
-    position: [0, 0, 0.9],
-    rotationY: 0.02,
-    scale: 0.9,
-    phase: 0,
-  },
-  {
-    key: "mage",
-    prefix: "Mage",
-    file: "models/mage.glb",
-    face: "mage",
-    position: [-1.52, 0, 0.05],
-    rotationY: 0.24,
-    scale: 0.86,
-    phase: 1.2,
-  },
-  {
-    key: "scholar",
-    prefix: "Scholar",
-    file: "models/scholar.glb",
-    face: "scholar",
-    position: [1.55, 0, 0.15],
-    rotationY: -0.22,
-    scale: 0.86,
-    phase: 2.4,
-  },
-  {
-    key: "knight",
-    prefix: "Knight",
-    file: "models/knight.glb",
-    face: "knight",
-    position: [2.55, 1.03, -4.85],
-    rotationY: -0.28,
-    scale: 0.9,
-    phase: 3.1,
-  },
-  {
-    key: "wizard",
-    prefix: "Wizard",
-    file: "models/wizard.glb",
-    face: "wizard",
-    position: [-2.62, 1.03, -4.8],
-    rotationY: 0.3,
-    scale: 0.88,
-    phase: 4.2,
-  },
-  {
-    key: "noob",
-    prefix: "Noob",
-    file: "models/noob.glb",
-    face: "noob",
-    position: [1.0, 0.48, -4.15],
-    rotationY: -0.2,
-    scale: 0.95,
-    phase: 5.0,
-  },
-];
+// Cast blocking and model paths are locked in styleConfig.ts.
+const ACTORS: ActorDef[] = STYLE.cast.map((actor) => ({
+  ...actor,
+  position: [actor.position[0], actor.position[1], actor.position[2]],
+}));
 
-const FACE_RADIUS = 0.702;
-const FACE_HEIGHT = 0.8;
-const FACE_ARC = 1.12;
+const FACE_RADIUS = STYLE.character.faceDecal.radius;
+const FACE_HEIGHT = STYLE.character.faceDecal.height;
+const FACE_ARC = STYLE.character.faceDecal.arc;
 
 type BookRig = {
   group: THREE.Group;
@@ -190,8 +133,8 @@ const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
 
   const clothOption =
     def.key === "knight"
-      ? { roughness: 0.36, metalness: 0.5 }
-      : { roughness: 0.66, metalness: 0.0 };
+      ? STYLE.character.materials.knightArmor
+      : STYLE.character.materials.cloth;
 
   const setPartMap = (partName: string, texture: THREE.Texture, options: { roughness: number; metalness: number }) => {
     const mesh = root.getObjectByName(partName) as THREE.Mesh | undefined;
@@ -238,7 +181,7 @@ const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     });
     const decal = new THREE.Mesh(decalGeo, decalMat);
     decal.name = prefix + "_Face";
-    decal.position.y = 0.02;
+    decal.position.y = STYLE.character.faceDecal.offsetY;
     decal.renderOrder = 4;
     head.add(decal);
   }

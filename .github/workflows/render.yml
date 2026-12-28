@@ -17,13 +17,23 @@ on:
       - "src/**"
       - "blender/**"
       - "public/**"
+      - "scripts/**"
       - "package.json"
+      - ".github/workflows/render.yml"
+
+env:
+  COMPOSITION: ${{ github.event.inputs.composition || 'MainShort' }}
+  SCALE: ${{ github.event.inputs.scale || '1' }}
 
 jobs:
-  render:
+  prepare:
+    name: Plan six render chunks
     runs-on: ubuntu-latest
-    timeout-minutes: 55
-
+    timeout-minutes: 5
+    outputs:
+      chunks: ${{ steps.plan.outputs.chunks }}
+      totalFrames: ${{ steps.plan.outputs.totalFrames }}
+      chunkCount: ${{ steps.plan.outputs.chunkCount }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -33,23 +43,106 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install FFmpeg, browser deps, and Blender
+      - name: Compute equal frame ranges
+        id: plan
+        run: node scripts/render-plan.mjs
+
+  models:
+    name: Prepare character models
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Check whether committed models match Blender scripts
+        id: check
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
-          if ls blender/*.py >/dev/null 2>&1; then
-            sudo apt-get install -y blender python3-numpy
+          set -euo pipefail
+          shopt -s nullglob
+          scripts=(blender/*.py)
+          expected=(hero mage scholar knight wizard noob)
+          needed=false
+
+          if [ ${#scripts[@]} -eq 0 ]; then
+            echo "No Blender scripts found. Using committed models."
+          else
+            hash=$(sha256sum "${scripts[@]}" | sha256sum | cut -d' ' -f1)
+            echo "hash=$hash" >> "$GITHUB_OUTPUT"
+            stamp="public/models/blender-scripts.sha256"
+            if [ ! -f "$stamp" ] || [ "$(tr -d '[:space:]' < "$stamp")" != "$hash" ]; then
+              needed=true
+              echo "Blender scripts changed or no model stamp found. Rebuild needed."
+            else
+              for model in "${expected[@]}"; do
+                if [ ! -s "public/models/$model.glb" ]; then
+                  needed=true
+                  echo "Missing public/models/$model.glb. Rebuild needed."
+                fi
+              done
+              if [ "$needed" = false ]; then
+                echo "Models match Blender scripts ($hash). Skipping Blender install and build."
+              fi
+            fi
           fi
 
-      - name: Generate .glb models with Blender
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+      - name: Install Blender (only when models must be rebuilt)
+        if: steps.check.outputs.needed == 'true'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+
+      - name: Build .glb models with Blender
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
           shopt -s nullglob
           mkdir -p public/models
           for script in blender/*.py; do
             echo "Running $script..."
             blender --background --python-exit-code 1 --python "$script"
           done
+          printf '%s\n' "${{ steps.check.outputs.hash }}" > public/models/blender-scripts.sha256
           ls -lh public/models
+
+      - name: Upload character models for render jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: character-models
+          path: public/models/
+          retention-days: 7
+          if-no-files-found: error
+
+  render:
+    name: Render chunk ${{ matrix.chunk.index }} (frames ${{ matrix.chunk.frames }})
+    needs: [prepare, models]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJson(needs.prepare.outputs.chunks) }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg and browser dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+
+      - name: Download prepared character models
+        uses: actions/download-artifact@v4
+        with:
+          name: character-models
+          path: public/models
 
       - name: Install project packages
         run: |
@@ -59,16 +152,74 @@ jobs:
             npm install
           fi
 
-      - name: Render Remotion + Three.js video
+      - name: Render chunk ${{ matrix.chunk.index }}
         run: |
+          set -euo pipefail
           mkdir -p out
-          COMP="${{ github.event.inputs.composition || 'MainShort' }}"
-          SCALE="${{ github.event.inputs.scale || '1' }}"
-          npx remotion render "$COMP" out/final.mp4 \
+          npx remotion render "$COMPOSITION" "out/chunk_${{ matrix.chunk.index }}.mp4" \
             --gl=swangle \
             --concurrency=2 \
             --scale="$SCALE" \
-            --codec=h264
+            --codec=h264 \
+            --enforce-audio-track \
+            --frames="${{ matrix.chunk.frames }}"
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 "out/chunk_${{ matrix.chunk.index }}.mp4"
+
+      - name: Upload chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk.index }}
+          path: out/chunk_${{ matrix.chunk.index }}.mp4
+          retention-days: 1
+          if-no-files-found: error
+
+  stitch:
+    name: Stitch chunks into final MP4
+    needs: [prepare, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download all chunks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Join chunks with FFmpeg concat (no re-encoding)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          mapfile -t files < <(find chunks -maxdepth 1 -type f -name 'chunk_*.mp4' | sort -V)
+          expected="${{ needs.prepare.outputs.chunkCount }}"
+          if [ "${#files[@]}" -ne "$expected" ]; then
+            echo "Expected $expected chunk files, found ${#files[@]}."
+            printf '%s\n' "${files[@]}"
+            exit 1
+          fi
+
+          : > out/concat.txt
+          for file in "${files[@]}"; do
+            printf "file '%s/%s'\n" "$PWD" "$file" >> out/concat.txt
+          done
+          cat out/concat.txt
+
+          ffmpeg -hide_banner -loglevel warning -y -f concat -safe 0 -i out/concat.txt \
+            -c copy -movflags +faststart out/final.mp4
+
+          total="${{ needs.prepare.outputs.totalFrames }}"
+          actual=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of default=nw=1:nk=1 out/final.mp4)
+          echo "Expected frames: $total, stitched frames: $actual"
+          ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 out/final.mp4
+          if [ "$actual" != "$total" ]; then
+            echo "Frame count mismatch. The stitched video is incomplete."
+            exit 1
+          fi
 
       - name: Upload finished MP4
         uses: actions/upload-artifact@v4
@@ -76,3 +227,4 @@ jobs:
           name: rendered-short
           path: out/final.mp4
           retention-days: 7
+          if-no-files-found: error

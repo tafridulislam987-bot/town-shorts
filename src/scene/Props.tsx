@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { FPS } from "../styleConfig";
+import { FPS, STYLE } from "../styleConfig";
 import { makeBadgeTexture, makeOrbTexture, makeSparkTexture } from "./textures";
-import { mulberry32, smoothstep } from "./utils";
+import { mulberry32, smoothstep, toVec3 } from "./utils";
 
 type Vec3 = [number, number, number];
 
@@ -172,7 +172,13 @@ const CakeTable: React.FC = () => {
       <Candle x={0.06} z={-0.23} />
       <Candle x={-0.12} z={0.21} height={0.23} />
 
-      <pointLight position={[0.1, 3.25, 0.25]} color="#FFC57A" intensity={3.5} distance={5.5} decay={2} />
+      <pointLight
+        position={toVec3(STYLE.lighting.practicals.cake.position)}
+        color={STYLE.lighting.practicals.cake.color}
+        intensity={STYLE.lighting.practicals.cake.intensity}
+        distance={STYLE.lighting.practicals.cake.distance}
+        decay={STYLE.lighting.practicals.cake.decay}
+      />
     </group>
   );
 };
@@ -326,7 +332,13 @@ const HangingLanterns: React.FC = () => {
         </group>
       ))}
       {/* One shared warm light for the lantern group keeps the shader light count low. */}
-      <pointLight position={[0.2, 7.4, -1.35]} color="#FFAD5A" intensity={12} distance={14} decay={2} />
+      <pointLight
+        position={toVec3(STYLE.lighting.practicals.lanterns.position)}
+        color={STYLE.lighting.practicals.lanterns.color}
+        intensity={STYLE.lighting.practicals.lanterns.intensity}
+        distance={STYLE.lighting.practicals.lanterns.distance}
+        decay={STYLE.lighting.practicals.lanterns.decay}
+      />
     </group>
   );
 };
@@ -428,7 +440,12 @@ const SpellOrb: React.FC<{ frame: number }> = ({ frame }) => {
         );
       })}
 
-      <pointLight color="#58D8FF" intensity={1.1 + flash * 4.8} distance={9} decay={2} />
+      <pointLight
+        color={STYLE.lighting.practicals.orb.color}
+        intensity={STYLE.lighting.practicals.orb.intensity + flash * STYLE.lighting.practicals.orb.flashBoost}
+        distance={STYLE.lighting.practicals.orb.distance}
+        decay={STYLE.lighting.practicals.orb.decay}
+      />
     </group>
   );
 };
@@ -618,7 +635,13 @@ const CrystalCluster: React.FC<{ frame: number }> = ({ frame }) => {
       <mesh position={[-1.2, 3.05 + Math.sin(t * 1.6 + 1.4) * 0.14, 0.2]} rotation={[0.5, -t * 0.45, -0.6]} scale={[0.16, 0.46, 0.16]} material={materials[1]}>
         <octahedronGeometry args={[0.62, 0]} />
       </mesh>
-      <pointLight position={[0.2, 2.35, 0.8]} color="#4FC6FF" intensity={18 + flash * 8} distance={9} decay={2} />
+      <pointLight
+        position={toVec3(STYLE.lighting.practicals.crystals.position)}
+        color={STYLE.lighting.practicals.crystals.color}
+        intensity={STYLE.lighting.practicals.crystals.intensity + flash * STYLE.lighting.practicals.crystals.flashBoost}
+        distance={STYLE.lighting.practicals.crystals.distance}
+        decay={STYLE.lighting.practicals.crystals.decay}
+      />
     </group>
   );
 };

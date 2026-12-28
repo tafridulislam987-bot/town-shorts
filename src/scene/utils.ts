@@ -1,5 +1,7 @@
 export const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
+export const toVec3 = (value: readonly [number, number, number]): [number, number, number] => [value[0], value[1], value[2]];
+
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export const smoothstep = (edge0: number, edge1: number, value: number): number => {
