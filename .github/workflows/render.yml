@@ -452,114 +452,22 @@ jobs:
             npm install
           fi
 
-      - name: Compute representative still frames from timings
+      - name: Compute preview still frames from shots.ts
         run: |
           set -euo pipefail
-          mkdir -p out
-          python - <<'PY'
-          import json, os, re, math
-          fps = 30
-          try:
-              style = open('src/styleConfig.ts').read()
-              m = re.search(r'export const FPS\s*=\s*(\d+)\s*;', style)
-              if m:
-                  fps = int(m.group(1))
-          except Exception:
-              pass
-
-          # Prefer freshly downloaded voice timings; otherwise fall back to the
-          # committed generated TS modules.
-          items = []  # list of (word, frame)
-          duration_frames = None
-          timing_path = None
-          for cand in ['voice/timings.json', 'out/timings.json']:
-              if os.path.exists(cand):
-                  timing_path = cand
-                  break
-          if timing_path is not None:
-              data = json.load(open(timing_path))
-              for w in data.get('words', []):
-                  word = str(w.get('word', '')).strip()
-                  if not word:
-                      continue
-                  try:
-                      frame = int(round(float(w['start']) * fps))
-                  except Exception:
-                      continue
-                  items.append((word, frame))
-              entries = data.get('words', [])
-              if entries:
-                  try:
-                      last_end = float(entries[-1].get('end', 0))
-                      duration_frames = int(math.ceil((last_end + 1.0) * fps))
-                  except Exception:
-                      pass
-          else:
-              ts_path = 'src/timings.generated.ts'
-              dur_path = 'src/duration.generated.ts'
-              words = []
-              starts = []
-              if os.path.exists(ts_path):
-                  txt = open(ts_path).read()
-                  wm = re.search(r'TIMING_WORDS[^=]*=\s*(\[.*?\]);', txt, re.S)
-                  sm = re.search(r'TIMING_START_FRAMES[^=]*=\s*(\[.*?\]);', txt, re.S)
-                  if wm:
-                      try:
-                          words = json.loads(wm.group(1))
-                      except Exception:
-                          words = []
-                  if sm:
-                      try:
-                          starts = json.loads(sm.group(1))
-                      except Exception:
-                          starts = []
-                  for i, w in enumerate(words):
-                      frame = starts[i] if i < len(starts) else None
-                      if frame is None:
-                          continue
-                      try:
-                          frame = int(frame)
-                      except Exception:
-                          continue
-                      items.append((str(w).strip(), frame))
-              if os.path.exists(dur_path):
-                  dtxt = open(dur_path).read()
-                  dm = re.search(r'DURATION_FRAMES\s*=\s*(\d+)', dtxt)
-                  if dm:
-                      duration_frames = int(dm.group(1))
-          if duration_frames is None:
-              duration_frames = 3645
-
-          def find(needle, fb):
-              n = needle.lower()
-              for word, frame in items:
-                  if n in word.lower():
-                      return frame
-              return fb
-
-          anchors = [
-              find('town', 0),
-              find('Opening', 260),
-              find('Vance', 900),
-              find('morning', 1120),
-              find('window', 1320),
-              find('Jett', 1500),
-              find('knob', 2280),
-              find('heart', 2800),
-              find('heels', 2980),
-              find('Squelch', 3160),
-              find('stomp', 3480),
-              find('Seven', 3720),
-          ]
-          for i in range(1, len(anchors)):
-              if anchors[i] <= anchors[i-1]:
-                  anchors[i] = anchors[i-1] + 1
-          anchors = [min(duration_frames - 1, max(0, a)) for a in anchors]
-          with open('out/still_frames.txt', 'w') as f:
-              f.write(' '.join(str(a) for a in anchors))
-          print('still frames:', anchors)
-          PY
-
+          mkdir -p out /tmp/shots-check
+          npx tsc src/scene/shots.ts src/timings.generated.ts src/duration.generated.ts src/styleConfig.ts --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir /tmp/shots-check --noEmit false
+          node - <<'JS'
+          const fs = require('fs');
+          const { SHOTS, PREVIEW_SHOT_IDS } = require('/tmp/shots-check/scene/shots.js');
+          const ordered = PREVIEW_SHOT_IDS.map((id) => SHOTS.find((s) => s.id === id)).filter(Boolean);
+          const frames = ordered.map((s) => s.startFrame + Math.floor((s.endFrame - s.startFrame) * 0.5));
+          const labels = ordered.map((s) => `${s.index} ${s.scene} (${s.name})`);
+          fs.writeFileSync('out/still_frames.txt', frames.join(' '));
+          fs.writeFileSync('out/still_labels.txt', labels.join('\n'));
+          console.log('still frames:', frames);
+          console.log('labels:', labels);
+          JS
       - name: Render 8 still frames
         run: |
           set -euo pipefail
@@ -596,9 +504,11 @@ jobs:
                       pass
           if font is None:
               font = ImageFont.load_default()
-          labels = ['1 Hallway intro', '2 Fridge swing', '3 Vance sweeping', '4 Snapped broom morning',
-                    '5 Snow window prints', '6 Jett sad w/ photo', '7 Brass doorknob', '8 Jett shocked w/ blanket',
-                    '9 Top-down boot prints', '10 Hallway wet bare prints', '11 Stomp threshold dust ring', '12 Golden morning porch + concrete boot print']
+          labels_path = 'out/still_labels.txt'
+          if os.path.exists(labels_path):
+              labels = [ln.rstrip('\n') for ln in open(labels_path) if ln.strip()]
+          else:
+              labels = []
           for i, im in enumerate(imgs):
               x = (i % cols) * w
               y = (i // cols) * h

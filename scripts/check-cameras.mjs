@@ -30,7 +30,7 @@ for (const s of SHOTS) {
     if (dist < minDist) cropped = "CROPPED";
   }
   if (cropped === "CROPPED") bad++;
-  console.log(`${s.id} | ${s.start}-${s.end} | [${pos.map((v) => v.toFixed(2)).join(",")}] | [${look.map((v) => v.toFixed(2)).join(",")}] | ${dist.toFixed(2)} | ${s.fov} | ${cropped}`);
+  console.log(`${s.id} | ${s.startFrame}-${s.endFrame} | [${pos.map((v) => v.toFixed(2)).join(",")}] | [${look.map((v) => v.toFixed(2)).join(",")}] | ${dist.toFixed(2)} | ${s.fov} | ${cropped}`);
 }
 console.log(`\n${SHOTS.length} shots, ${bad} flagged.`);
 if (bad > 0) process.exitCode = 1;
