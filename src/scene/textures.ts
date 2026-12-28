@@ -507,34 +507,81 @@ const smile = (ctx: Ctx, y: number, halfWidth: number, depth: number, width = 17
   ctx.stroke();
 };
 
-export const makeFaceTexture = (kind: FaceKind): THREE.CanvasTexture => {
+export type FaceExpression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile";
+
+export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "smile"): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(512, 512);
   ctx.clearRect(0, 0, 512, 512);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
   if (kind === "hero") {
-    eye(ctx, 162, 228, 62, 72, 9, 8, 17);
-    eye(ctx, 350, 228, 62, 72, 9, 8, 17);
-    brow(ctx, 86, 140, 162, 100, 236, 132);
-    brow(ctx, 276, 132, 352, 100, 428, 142);
-    smile(ctx, 354, 68, 78, 18);
-    // Smile corners.
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(178, 346);
-    ctx.lineTo(186, 366);
-    ctx.moveTo(334, 346);
-    ctx.lineTo(326, 366);
-    ctx.stroke();
-    // Cheek ticks.
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(56, 314);
-    ctx.lineTo(78, 328);
-    ctx.moveTo(456, 314);
-    ctx.lineTo(434, 328);
-    ctx.stroke();
+    const shocked = expression === "shocked";
+    const worried = expression === "worried";
+    const eyeRx = shocked ? 74 : 62;
+    const eyeRy = shocked ? 84 : 72;
+    const pupilR = shocked ? 20 : 17;
+    eye(ctx, 162, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
+    eye(ctx, 350, 228, eyeRx, eyeRy, shocked ? 0 : 9, shocked ? 0 : 8, pupilR);
+    // brows
+    if (worried || shocked) {
+      brow(ctx, 86, 120, 162, 90, 236, 118);
+      brow(ctx, 276, 118, 352, 90, 428, 120);
+    } else {
+      brow(ctx, 86, 140, 162, 100, 236, 132);
+      brow(ctx, 276, 132, 352, 100, 428, 142);
+    }
+    // mouth
+    if (shocked) {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(256, 372, 26, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#F6E7D8";
+      ctx.beginPath();
+      ctx.ellipse(256, 360, 16, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.ellipse(256, 372, 26, 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (worried) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(188, 372);
+      ctx.quadraticCurveTo(256, 356, 324, 372);
+      ctx.stroke();
+    } else if (expression === "neutral") {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(200, 360);
+      ctx.lineTo(312, 360);
+      ctx.stroke();
+    } else if (expression === "soft_smile") {
+      smile(ctx, 360, 52, 34, 16);
+    } else {
+      smile(ctx, 354, 68, 78, 18);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(178, 346);
+      ctx.lineTo(186, 366);
+      ctx.moveTo(334, 346);
+      ctx.lineTo(326, 366);
+      ctx.stroke();
+    }
+    // Cheek ticks (only for smile variants).
+    if (expression === "smile" || expression === "soft_smile") {
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(56, 314);
+      ctx.lineTo(78, 328);
+      ctx.moveTo(456, 314);
+      ctx.lineTo(434, 328);
+      ctx.stroke();
+    }
   } else if (kind === "mage") {
     // Blush.
     ctx.fillStyle = "rgba(238, 128, 112, 0.4)";

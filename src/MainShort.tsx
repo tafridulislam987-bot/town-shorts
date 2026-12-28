@@ -15,33 +15,39 @@ import { STYLE } from "./styleConfig";
 import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
 import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
-import { getSetIndex, getSetStart, SETS } from "./scene/sets";
+import { getSetIndex, SETS } from "./scene/sets";
+import { getShot, getShotProgress } from "./scene/shots";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 const CameraRig: React.FC = () => {
   const frame = useCurrentFrame();
   const activeCamera = useThree((state) => state.camera) as PerspectiveCamera;
-  const setIndex = getSetIndex(frame);
-  const set = SETS[setIndex];
-  const setStart = getSetStart(frame);
-  const localFrame = frame - setStart;
-  const shots = set.shots;
-  const shotFrames = STYLE.camera.shotFrames;
-  const shotIndex = Math.floor(localFrame / shotFrames) % shots.length;
-  const shotLocal = localFrame - shotIndex * shotFrames;
-  const progress = Math.min(1, shotLocal / (shotFrames - 1));
-  const shot = shots[shotIndex];
-  const push = progress * shot.push;
-
-  activeCamera.position.set(
-    cameraLerp(shot.from[0], shot.look[0], push),
-    cameraLerp(shot.from[1], shot.look[1], push),
-    cameraLerp(shot.from[2], shot.look[2], push),
-  );
+  const shot = getShot(frame);
+  const progress = getShotProgress(frame);
+  // eased progress
+  const eased = progress * progress * (3 - 2 * progress);
+  const pos: [number, number, number] = [
+    cameraLerp(shot.from[0], shot.to[0], eased),
+    cameraLerp(shot.from[1], shot.to[1], eased),
+    cameraLerp(shot.from[2], shot.to[2], eased),
+  ];
+  const look: [number, number, number] = [
+    cameraLerp(shot.lookFrom[0], shot.lookTo[0], eased),
+    cameraLerp(shot.lookFrom[1], shot.lookTo[1], eased),
+    cameraLerp(shot.lookFrom[2], shot.lookTo[2], eased),
+  ];
+  // micro shake on stomp/impact shots
+  if (shot.shake > 0) {
+    const s = shot.shake;
+    pos[0] += Math.sin(frame * 1.7) * s * 0.04;
+    pos[1] += Math.cos(frame * 2.1) * s * 0.03;
+    look[0] += Math.sin(frame * 1.9) * s * 0.02;
+  }
+  activeCamera.position.set(pos[0], pos[1], pos[2]);
   activeCamera.fov = shot.fov;
   activeCamera.updateProjectionMatrix();
-  activeCamera.lookAt(shot.look[0], shot.look[1], shot.look[2]);
+  activeCamera.lookAt(look[0], look[1], look[2]);
   return null;
 };
 

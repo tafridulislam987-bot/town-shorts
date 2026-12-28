@@ -17,6 +17,47 @@ import { clamp01, smoothstep } from "./utils";
 
 type Vec3 = [number, number, number];
 
+export type CharacterPose = {
+  headRotX: number;
+  headRotY: number;
+  leftArmRotX: number;
+  leftArmRotZ: number;
+  rightArmRotX: number;
+  rightArmRotZ: number;
+  torsoRotX: number;
+  breatheOffset: number;
+};
+
+export const defaultPose: CharacterPose = {
+  headRotX: 0,
+  headRotY: 0,
+  leftArmRotX: 0,
+  leftArmRotZ: 0,
+  rightArmRotX: 0,
+  rightArmRotZ: 0,
+  torsoRotX: 0,
+  breatheOffset: 0,
+};
+
+export function applyPose(parts: Parts, pose: CharacterPose): void {
+  if (parts.head) {
+    parts.head.rotation.x = pose.headRotX;
+    parts.head.rotation.y = pose.headRotY;
+  }
+  if (parts.torso) {
+    parts.torso.rotation.x = pose.torsoRotX;
+  }
+  if (parts.armL) {
+    parts.armL.rotation.x = pose.leftArmRotX;
+    parts.armL.rotation.z = pose.leftArmRotZ;
+  }
+  if (parts.armR) {
+    parts.armR.rotation.x = pose.rightArmRotX;
+    parts.armR.rotation.z = pose.rightArmRotZ;
+  }
+  // breatheOffset applied by caller to root Y
+}
+
 export type ActorDef = {
   key: CharacterKind;
   prefix: string;

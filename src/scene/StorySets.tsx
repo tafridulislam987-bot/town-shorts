@@ -6,6 +6,9 @@ import { staticFile } from "remotion";
 import { useCurrentFrame } from "remotion";
 import { FPS } from "../styleConfig";
 import { getSetIndex } from "./sets";
+import { getShot } from "./shots";
+import { makeFaceTexture } from "./textures";
+import { applyPose, CharacterPose } from "./Cast";
 import { ActorDef, dressActor } from "./Cast";
 import {
   makeWoodPlankTexture,
@@ -61,14 +64,14 @@ const BareFootprint: React.FC<{
   color?: string;
 }> = ({ position, rotationY = 0, scale = 1, color = "#B8F0FF" }) => (
   <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-    {/* heel */}
+    {/* heel pad */}
     <mesh position={[0, 0.004, -0.16]} rotation={[-Math.PI / 2, 0, 0]}>
-      <circleGeometry args={[0.09, 16]} />
+      <planeGeometry args={[0.16, 0.14]} />
       <meshStandardMaterial color={color} transparent opacity={0.55} roughness={0.4} />
     </mesh>
-    {/* forefoot */}
-    <mesh position={[0, 0.004, 0.06]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.2, 1.6, 1]}>
-      <circleGeometry args={[0.12, 24]} />
+    {/* forefoot pad */}
+    <mesh position={[0, 0.004, 0.06]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[0.2, 0.22]} />
       <meshStandardMaterial color={color} transparent opacity={0.55} roughness={0.4} />
     </mesh>
     {/* toes */}
@@ -215,9 +218,104 @@ const DressedCharacter: React.FC<{
     return cloned;
   }, [gltf, def]);
 
+  const parts = useMemo(() => {
+    // re-derive parts by walking named nodes (dressActor already ran; redo lightweight lookup)
+    const prefix = def.prefix;
+    return {
+      head: root.getObjectByName(prefix + "_Head") ?? null,
+      torso: root.getObjectByName(prefix + "_Torso") ?? null,
+      armL: root.getObjectByName(prefix + "_Arm_L") ?? null,
+      armR: root.getObjectByName(prefix + "_Arm_R") ?? null,
+      legL: root.getObjectByName(prefix + "_Leg_L") ?? null,
+      legR: root.getObjectByName(prefix + "_Leg_R") ?? null,
+      heldBook: null,
+      heldPage: null,
+    };
+  }, [root, def]);
+
+  const shot = getShot(frame);
+  const expr = shot.expression as "smile" | "worried" | "shocked" | "neutral" | "soft_smile";
+  const blink = frame % 105 < 3;
   const t = frame / FPS;
-  root.position.set(position[0], position[1] + 0.02 * Math.sin(t * 1.8 + def.phase) * idle, position[2]);
+  const isPorch = shot.setIndex === 5;
+  const isShocked = expr === "shocked";
+
+  // face texture swap + blink scale
+  const faceMesh = root.getObjectByName(def.prefix + "_Face") as THREE.Mesh | null;
+  if (faceMesh && faceMesh.material) {
+    // face texture updated below
+  }
+
+  // Apply pose
+  const pose: CharacterPose = {
+    headRotX: 0,
+    headRotY: 0,
+    leftArmRotX: 0,
+    leftArmRotZ: 0,
+    rightArmRotX: 0,
+    rightArmRotZ: 0,
+    torsoRotX: 0,
+    breatheOffset: 0,
+  };
+
+  if (def.key === "hero") {
+    const breathe = 0.02 * Math.sin(t * 1.8 + def.phase) * idle;
+    pose.breatheOffset = breathe;
+    if (isShocked) {
+      pose.headRotX = -0.25;
+      pose.leftArmRotX = -1.3;
+      pose.leftArmRotZ = -0.35;
+      pose.rightArmRotX = -1.3;
+      pose.rightArmRotZ = 0.35;
+      pose.torsoRotX = -0.08;
+    } else if (isPorch) {
+      pose.headRotX = 0.55;
+      pose.torsoRotX = 0.18;
+      pose.leftArmRotX = -0.2;
+      pose.rightArmRotX = -0.2;
+    } else if (expr === "worried") {
+      pose.headRotX = -0.08;
+      pose.headRotY = Math.sin(t * 1.4) * 0.06;
+      pose.leftArmRotX = -0.15;
+      pose.rightArmRotX = -0.15;
+    } else {
+      pose.headRotY = Math.sin(t * 1.4) * 0.06;
+      pose.leftArmRotX = -0.08 + Math.sin(t * 1.7) * 0.05;
+      pose.rightArmRotX = -0.08 + Math.sin(t * 1.7 + 1) * 0.05;
+    }
+  } else if (def.key === "wizard") {
+    // Mr. Vance sweeping
+    const sweep = Math.sin(t * 2.5);
+    pose.torsoRotX = 0.25;
+    pose.headRotX = 0.1;
+    pose.leftArmRotX = -0.6 - sweep * 0.4;
+    pose.leftArmRotZ = -0.2;
+    pose.rightArmRotX = -0.9 + sweep * 0.6;
+    pose.rightArmRotZ = 0.25;
+    pose.breatheOffset = 0.015 * Math.sin(t * 1.8 + def.phase);
+  }
+
+  applyPose(parts, pose);
+
+  // root transform
+  const breathe = pose.breatheOffset;
+  root.position.set(position[0], position[1] + breathe, position[2]);
   root.rotation.set(0, rotationY + Math.sin(t * 1.2) * 0.02 * idle, 0);
+
+  // blink scale on face mesh
+  if (faceMesh) {
+    faceMesh.scale.y = blink ? 0.15 : 1;
+  }
+
+  // update face texture properly
+  if (faceMesh && faceMesh.material) {
+    const mat = faceMesh.material as THREE.MeshBasicMaterial;
+    // create texture lazily
+    const tex = makeFaceTexture(def.face, expr);
+    mat.map = tex;
+    mat.needsUpdate = true;
+  }
+
   return <primitive object={root} />;
 };
 
@@ -385,13 +483,13 @@ const Set2: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       {/* Mr. Vance character with broom */}
       <DressedCharacter def={VANCE_DEF} position={[-1.5, 0, -1]} rotationY={0.3} frame={frame} />
-      {/* Broom */}
-      <group position={[-1.0, 1.2, -0.5]} rotation={[0, 0.4, 0.2]}>
-        <mesh castShadow>
+      {/* Broom (handle to hands, bristles to floor) */}
+      <group position={[-1.2, 1.6, -0.5]} rotation={[1.05, 0.4, 0.2]}>
+        <mesh castShadow position={[0, 0, 0]}>
           <cylinderGeometry args={[0.04, 0.04, 2.2, 8]} />
           <meshStandardMaterial color="#6B3D27" roughness={0.8} />
         </mesh>
-        <mesh position={[0, 1.0, 0]}>
+        <mesh position={[0, -1.05, 0]}>
           <boxGeometry args={[0.6, 0.12, 0.12]} />
           <meshStandardMaterial color="#8B5A3A" roughness={0.9} />
         </mesh>
@@ -473,8 +571,13 @@ const Set3: React.FC<{ frame: number }> = ({ frame }) => {
           <meshStandardMaterial color="#F0E8D8" roughness={0.85} />
         </mesh>
       </group>
-      {/* Jett tucked under blanket */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0.9, -4.2]} rotationY={0} frame={frame} idle={0.3} />
+      {/* Jett tucked under blanket (on mattress, not standing) */}
+      <DressedCharacter def={JETT_DEF} position={[0, 0.85, -4.0]} rotationY={0} frame={frame} idle={0.3} />
+      {/* blanket over lower torso/legs */}
+      <mesh position={[0, 0.95, -3.2]} castShadow>
+        <boxGeometry args={[2.3, 0.18, 2.0]} />
+        <meshStandardMaterial color="#3A5A8A" roughness={0.9} />
+      </mesh>
       {/* Nightstand */}
       <mesh position={[2.2, 0.35, -2.5]} castShadow receiveShadow>
         <boxGeometry args={[0.7, 0.7, 0.7]} />
@@ -743,11 +846,19 @@ const Set6: React.FC<{ frame: number }> = ({ frame }) => {
           <meshStandardMaterial color="#E8DCC8" roughness={0.5} />
         </mesh>
       ))}
-      {/* Railing */}
-      <mesh position={[0, 1.1, -2.0]}>
-        <boxGeometry args={[5.4, 0.12, 0.12]} />
-        <meshStandardMaterial color="#E8DCC8" roughness={0.5} />
-      </mesh>
+      {/* Side railings (outside center camera corridor) */}
+      {[-2.4, 2.4].map((x) => (
+        <mesh key={x} position={[x, 1.1, -2.0]}>
+          <boxGeometry args={[0.12, 0.12, 4.6]} />
+          <meshStandardMaterial color="#E8DCC8" roughness={0.5} />
+        </mesh>
+      ))}
+      {[-2.4, 2.4].map((x) => (
+        <mesh key={"top" + x} position={[x, 1.1, -2.0]}>
+          <boxGeometry args={[0.12, 0.12, 4.6]} />
+          <meshStandardMaterial color="#E8DCC8" roughness={0.5} />
+        </mesh>
+      ))}
       {/* Door (unlocked/open) */}
       <DoorFrame position={[0, 0, -5.85]} doorColor="#6A4020" open={0.6} withKnob={true} />
       {/* Concrete steps */}
@@ -759,8 +870,8 @@ const Set6: React.FC<{ frame: number }> = ({ frame }) => {
         <boxGeometry args={[3.0, 0.16, 1.2]} />
         <meshStandardMaterial map={concreteTex} roughness={0.85} />
       </mesh>
-      {/* Jett standing in doorway */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0.15, -4.6]} rotationY={0} frame={frame} idle={0.4} />
+      {/* Jett grounded on porch deck */}
+      <DressedCharacter def={JETT_DEF} position={[0, 0.3, -4.6]} rotationY={0} frame={frame} idle={0.4} />
       {/* Last boot print in wet concrete facing away toward street */}
       <BootPrintIndent position={[0, 0.02, -1.0]} rotationY={Math.PI} scale={1.05} color="#1A1A1A" />
       {/* Wet concrete puddle */}
