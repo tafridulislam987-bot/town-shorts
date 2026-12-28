@@ -4,7 +4,7 @@
 // character proportions are all read from this file so future Shorts stay on-style.
 
 export const FPS = 30;
-export const DURATION_FRAMES = 120;
+export const DURATION_FRAMES = 5400;
 
 export const STYLE = {
   title: "Midnight Academy",

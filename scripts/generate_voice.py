@@ -2,12 +2,13 @@
 
 Loads Sopro V2 Turbo once, synthesizes each line in voice_lines.json separately
 using Umbrella.mp3 as the reference clip, stitches the lines with the requested
-pauseAfter silence gaps into out/voice.wav, then runs faster-whisper (small, CPU)
-to write word-by-word timestamps to out/timings.json.
+pauseAfter silence gaps into out/voice_raw.wav, speeds the result up with FFmpeg
+atempo=1.12 into out/voice.wav (pitch-preserving), then runs faster-whisper
+(small, CPU) on the sped-up out/voice.wav to write word-by-word timestamps to
+out/timings.json.
 """
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -105,11 +106,27 @@ def main() -> None:
         raise RuntimeError("No audio generated from voice_lines.json")
 
     final_wav = torch.cat(parts)
-    out_path = "out/voice.wav"
-    tts.save_wav(out_path, final_wav)
-    print(f"Wrote {out_path} ({final_wav.shape[-1] / sample_rate:.2f}s)")
+    raw_path = "out/voice_raw.wav"
+    tts.save_wav(raw_path, final_wav)
+    print(f"Wrote {raw_path} ({final_wav.shape[-1] / sample_rate:.2f}s)")
 
-    # Word-by-word timestamps via faster-whisper.
+    # Speed up pacing for Shorts (pitch-preserving).
+    out_path = "out/voice.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            raw_path,
+            "-filter:a",
+            "atempo=1.12",
+            out_path,
+        ],
+        check=True,
+    )
+    print(f"Wrote {out_path}")
+
+    # Word-by-word timestamps via faster-whisper on the sped-up audio.
     from faster_whisper import WhisperModel
 
     whisper = WhisperModel("small", device="cpu", compute_type="int8")
