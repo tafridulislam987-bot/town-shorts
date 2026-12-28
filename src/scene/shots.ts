@@ -5,6 +5,8 @@ export type Vec3 = [number, number, number];
 
 export type Expression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile";
 
+export type Framing = "CU" | "MS" | "WS" | "DETAIL";
+
 export type SceneId =
   | "hallway_intro"
   | "kitchen_fridge"
@@ -24,6 +26,7 @@ export type Shot = {
   index: number;
   name: string;
   scene: SceneId;
+  framing: Framing;
   startFrame: number;
   endFrame: number;
   from: Vec3;
@@ -49,6 +52,7 @@ const findWordFrame = (needle: string, fallback: number): number => {
 type CamSpec = {
   scene: SceneId;
   name: string;
+  framing: Framing;
   from: Vec3;
   to: Vec3;
   lookFrom: Vec3;
@@ -58,77 +62,118 @@ type CamSpec = {
   expression: Expression;
 };
 
-// 22 camera specs, one per storyboard shot, measured against each scene origin (0,0,0).
+// 36 camera specs (one per storyboard shot), measured against each scene origin (0,0,0).
 const CAMS: CamSpec[] = [
-  // 1 Hallway intro skimming floor
-  { scene: "hallway_intro", name: "Hallway intro skimming floor", from: [0, 0.9, 4.6], to: [0, 0.75, 2.8], lookFrom: [0, 0.15, -1.5], lookTo: [0, 0.15, -2.5], fov: 40, shake: 0, expression: "neutral" },
-  // 2 Fridge swing
-  { scene: "kitchen_fridge", name: "Fridge swing", from: [1.4, 1.4, 4.2], to: [0.9, 1.3, 3.4], lookFrom: [-0.2, 0.85, -1.2], lookTo: [-0.2, 0.6, -1.2], fov: 40, shake: 0, expression: "neutral" },
-  // 3 Porch light
-  { scene: "porch_night", name: "Porch light", from: [0, 1.7, 6.2], to: [0, 1.6, 5.2], lookFrom: [0, 1.2, -0.8], lookTo: [0, 1.2, -0.8], fov: 40, shake: 0, expression: "neutral" },
-  // 4 Hallway rug prints
-  { scene: "hallway_intro", name: "Hallway rug prints", from: [0, 1.3, 4.8], to: [0, 1.2, 3.2], lookFrom: [0, 0.4, -3.5], lookTo: [0, 0.6, -4.5], fov: 40, shake: 0, expression: "neutral" },
-  // 5 Nervous resident
-  { scene: "hallway_resident", name: "Nervous resident", from: [0.6, 1.5, 4.8], to: [0.4, 1.45, 3.8], lookFrom: [-0.5, 1.0, -1.2], lookTo: [-0.5, 1.0, -1.5], fov: 40, shake: 0, expression: "worried" },
-  // 6 Vance sweeping
-  { scene: "vance_room", name: "Vance sweeping", from: [0.2, 1.6, 6.2], to: [0.2, 1.5, 5.4], lookFrom: [0.1, 1.05, -0.3], lookTo: [0.1, 1.0, -0.3], fov: 40, shake: 0, expression: "neutral" },
-  // 7 Snapped broom morning
-  { scene: "vance_yard_broom", name: "Snapped broom morning", from: [0, 2.0, 3.6], to: [0, 1.6, 2.8], lookFrom: [0, 0.05, 0], lookTo: [0, 0.05, 0], fov: 40, shake: 0, expression: "neutral" },
-  // 8 Snow window prints
-  { scene: "vance_window_snow", name: "Snow window prints", from: [0, 1.55, 4.4], to: [0, 1.45, 3.7], lookFrom: [0, 0.2, -1.2], lookTo: [0, 0.2, -1.2], fov: 40, shake: 0, expression: "neutral" },
-  // 9 Jett sad with photo
-  { scene: "bedroom", name: "Jett sad with photo", from: [-0.55, 1.35, 3.6], to: [-0.55, 1.25, 3.0], lookFrom: [-0.55, 0.9, -1.1], lookTo: [-0.55, 0.9, -1.1], fov: 40, shake: 0, expression: "worried" },
-  // 10 Door floor gap
-  { scene: "bedroom", name: "Door floor gap", from: [1.35, 0.45, 2.2], to: [1.35, 0.4, 1.5], lookFrom: [1.35, 0.15, -2.5], lookTo: [1.35, 0.15, -2.5], fov: 30, shake: 0, expression: "neutral" },
-  // 11 Jett under blanket smile
-  { scene: "bedroom", name: "Jett under blanket smile", from: [-0.55, 1.25, 1.8], to: [-0.55, 1.2, 1.3], lookFrom: [-0.55, 0.98, -1.25], lookTo: [-0.55, 0.98, -1.25], fov: 30, shake: 0, expression: "smile" },
-  // 12 Doorknob closeup
-  { scene: "doorknob", name: "Brass doorknob closeup", from: [0, 1.05, 1.45], to: [0, 1.02, 1.15], lookFrom: [0, 1.0, 0], lookTo: [0, 1.0, 0], fov: 30, shake: 0, expression: "worried" },
-  // 13 Door creaking open
-  { scene: "bedroom", name: "Door creaking open", from: [0.6, 1.5, 3.8], to: [0.9, 1.45, 2.9], lookFrom: [1.35, 1.0, -2.5], lookTo: [1.35, 1.0, -2.5], fov: 40, shake: 0, expression: "worried" },
-  // 14 Carpet boot dents
-  { scene: "bedroom", name: "Carpet boot dents", from: [0.6, 1.3, 3.2], to: [0.6, 0.95, 2.2], lookFrom: [0.6, 0.05, -0.8], lookTo: [0.6, 0.05, -0.8], fov: 40, shake: 0, expression: "worried" },
-  // 15 Jett shocked
-  { scene: "bedroom", name: "Jett shocked", from: [-0.55, 1.22, 1.75], to: [-0.55, 1.18, 1.25], lookFrom: [-0.55, 0.98, -1.25], lookTo: [-0.55, 0.98, -1.25], fov: 30, shake: 0.15, expression: "shocked" },
-  // 16 Top-down boot prints
-  { scene: "bedroom", name: "Top-down boot prints", from: [0.58, 3.6, -0.5], to: [0.58, 2.6, -0.5], lookFrom: [0.58, 0.02, -0.7], lookTo: [0.58, 0.02, -0.7], fov: 30, shake: 0, expression: "shocked" },
-  // 17 Hallway wet bare prints
-  { scene: "hallway_wet", name: "Hallway wet bare prints", from: [0, 1.15, 4.4], to: [0, 0.95, 3.2], lookFrom: [0, 0.1, -1.5], lookTo: [0, 0.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
-  // 18 Over shoulder gust
-  { scene: "bedroom", name: "Over shoulder gust", from: [-0.85, 1.55, 1.9], to: [-0.7, 1.5, 1.4], lookFrom: [0.85, 0.75, -2.5], lookTo: [0.85, 0.75, -2.5], fov: 40, shake: 0, expression: "shocked" },
-  // 19 Threshold stomp
-  { scene: "hallway_wet", name: "Threshold stomp dust ring", from: [0.25, 1.0, 3.4], to: [0.25, 0.9, 2.8], lookFrom: [0, 0.1, 0.0], lookTo: [0, 0.1, 0.0], fov: 30, shake: 0.6, expression: "shocked" },
-  // 20 Retreat pullback
-  { scene: "hallway_wet", name: "Retreat pullback", from: [0, 1.15, 2.8], to: [0, 1.35, 5.2], lookFrom: [0, 0.1, -2.0], lookTo: [0, 0.1, -2.0], fov: 40, shake: 0.15, expression: "worried" },
-  // 21 Golden morning empty hallway
-  { scene: "hallway_morning", name: "Golden morning empty hallway", from: [0, 1.25, 4.8], to: [0, 1.2, 3.8], lookFrom: [0, 0.4, -2.0], lookTo: [0, 0.4, -2.0], fov: 40, shake: 0, expression: "soft_smile" },
-  // 22 Porch concrete boot print
-  { scene: "porch_morning", name: "Porch concrete boot print", from: [0, 1.65, 5.6], to: [0, 1.85, 6.8], lookFrom: [0, 0.9, 0.0], lookTo: [0, 0.6, 0.6], fov: 40, shake: 0, expression: "soft_smile" },
+  // 1 hallway intro establishing (WS)
+  { scene: "hallway_intro", name: "Hallway intro establishing", framing: "WS", from: [0,1.3,7.0], to: [0,1.2,8.5], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -2.5], fov: 40, shake: 0, expression: "neutral" },
+  // 2 skimming floor push-in (MS)
+  { scene: "hallway_intro", name: "Hallway skimming floor", framing: "MS", from: [0, 1.2, 4.2], to: [0, 1.1, 3.0], lookFrom: [0, 1.1, -0.8], lookTo: [0, 1.1, -0.8], fov: 40, shake: 0, expression: "neutral" },
+  // 3 kitchen fridge (MS)
+  { scene: "kitchen_fridge", name: "Fridge swing", framing: "MS", from: [1.4, 1.4, 4.6], to: [0.9, 1.3, 3.6], lookFrom: [-0.2, 1.1, -1.2], lookTo: [-0.2, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
+  // 4 porch night establishing (WS)
+  { scene: "porch_night", name: "Porch light", framing: "WS", from: [0,1.8,6.5], to: [0,1.7,8.0], lookFrom: [0, 1.2, -0.8], lookTo: [0, 1.2, -0.8], fov: 40, shake: 0, expression: "neutral" },
+  // 5 hallway rug prints (MS)
+  { scene: "hallway_intro", name: "Hallway rug prints", framing: "MS", from: [0, 1.3, 5.0], to: [0, 1.2, 3.6], lookFrom: [0, 1.1, -3.5], lookTo: [0, 1.1, -4.5], fov: 40, shake: 0, expression: "neutral" },
+  // 6 nervous resident (MS)
+  { scene: "hallway_resident", name: "Nervous resident", framing: "MS", from: [0.4, 1.4, 4.0], to: [0.2, 1.35, 3.0], lookFrom: [-0.5, 1.1, -1.2], lookTo: [-0.5, 1.1, -1.5], fov: 40, shake: 0, expression: "worried" },
+  // 7 Vance sweeping (MS)
+  { scene: "vance_room", name: "Vance sweeping", framing: "MS", from: [0.2, 1.6, 5.0], to: [0.2, 1.5, 4.0], lookFrom: [0.1, 1.1, -0.3], lookTo: [0.1, 1.05, -0.3], fov: 40, shake: 0, expression: "neutral" },
+  // 8 snapped broom morning (WS)
+  { scene: "vance_yard_broom", name: "Snapped broom morning", framing: "WS", from: [0,2.0,6.5], to: [0,1.8,8.0], lookFrom: [0, 1.1, 0], lookTo: [0, 1.1, 0], fov: 40, shake: 0, expression: "neutral" },
+  // 9 snow window prints (MS)
+  { scene: "vance_window_snow", name: "Snow window prints", framing: "MS", from: [0,1.55,3.6], to: [0,1.45,4.6], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
+  // 10 Jett sad with photo (CU-ish MS)
+  { scene: "bedroom", name: "Jett sad with photo", framing: "MS", from: [-0.55, 1.35, 4.0], to: [-0.55, 1.25, 3.0], lookFrom: [-0.55, 1.1, -1.1], lookTo: [-0.55, 1.1, -1.1], fov: 40, shake: 0, expression: "worried" },
+  // 11 door floor gap (DETAIL)
+  { scene: "bedroom", name: "Door floor gap", framing: "DETAIL", from: [1.35, 0.45, 2.2], to: [1.35, 0.4, 1.5], lookFrom: [1.35, 0.15, -2.5], lookTo: [1.35, 0.15, -2.5], fov: 30, shake: 0, expression: "neutral" },
+  // 12 Jett under blanket smile (CU)
+  { scene: "bedroom", name: "Jett under blanket smile", framing: "CU", from: [-0.55, 1.25, 2.8], to: [-0.55, 1.2, 2.4], lookFrom: [-0.55, 1.55, -1.25], lookTo: [-0.55, 1.55, -1.25], fov: 30, shake: 0, expression: "smile" },
+  // 13 doorknob closeup (DETAIL)
+  { scene: "doorknob", name: "Brass doorknob closeup", framing: "DETAIL", from: [0, 1.05, 1.45], to: [0, 1.02, 1.15], lookFrom: [0, 1.0, 0], lookTo: [0, 1.0, 0], fov: 30, shake: 0, expression: "worried" },
+  // 14 door creaking open (MS)
+  { scene: "bedroom", name: "Door creaking open", framing: "MS", from: [0.6, 1.5, 4.0], to: [0.9, 1.45, 3.0], lookFrom: [1.35, 1.1, -1.5], lookTo: [1.35, 1.1, -1.5], fov: 40, shake: 0, expression: "worried" },
+  // 15 carpet boot dents (MS)
+  { scene: "bedroom", name: "Carpet boot dents", framing: "MS", from: [0.6, 1.3, 4.2], to: [0.6, 0.95, 3.0], lookFrom: [0.6, 1.1, -0.8], lookTo: [0.6, 1.1, -0.8], fov: 40, shake: 0, expression: "worried" },
+  // 16 Jett shocked (CU)
+  { scene: "bedroom", name: "Jett shocked", framing: "CU", from: [-0.55, 1.22, 2.6], to: [-0.55, 1.18, 2.4], lookFrom: [-0.55, 1.55, -1.25], lookTo: [-0.55, 1.55, -1.25], fov: 30, shake: 0.15, expression: "shocked" },
+  // 17 top-down boot prints (DETAIL)
+  { scene: "bedroom", name: "Top-down boot prints", framing: "DETAIL", from: [0.58, 3.6, -0.5], to: [0.58, 2.6, -0.5], lookFrom: [0.58, 0.02, -0.7], lookTo: [0.58, 0.02, -0.7], fov: 30, shake: 0, expression: "shocked" },
+  // 18 hallway wet bare prints (MS)
+  { scene: "hallway_wet", name: "Hallway wet bare prints", framing: "MS", from: [0, 1.15, 4.6], to: [0, 0.95, 3.4], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
+  // 19 over shoulder gust (MS)
+  { scene: "bedroom", name: "Over shoulder gust", framing: "MS", from: [-0.85, 1.55, 2.4], to: [-0.7, 1.5, 1.8], lookFrom: [0.85, 1.1, -2.5], lookTo: [0.85, 1.1, -2.5], fov: 40, shake: 0, expression: "shocked" },
+  // 20 threshold stomp (DETAIL)
+  { scene: "hallway_wet", name: "Threshold stomp dust ring", framing: "DETAIL", from: [0.25, 1.0, 3.4], to: [0.25, 0.9, 2.8], lookFrom: [0, 0.1, 0.0], lookTo: [0, 0.1, 0.0], fov: 30, shake: 0.6, expression: "shocked" },
+  // 21 retreat pullback (MS pull-out)
+  { scene: "hallway_wet", name: "Retreat pullback", framing: "MS", from: [0, 1.15, 2.0], to: [0, 1.35, 4.0], lookFrom: [0, 1.1, -2.0], lookTo: [0, 1.1, -2.0], fov: 40, shake: 0.15, expression: "worried" },
+  // 22 golden morning empty hallway (MS)
+  { scene: "hallway_morning", name: "Golden morning empty hallway", framing: "MS", from: [0, 1.25, 4.2], to: [0, 1.2, 3.2], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "soft_smile" },
+  // 23 porch concrete boot print (WS)
+  { scene: "porch_morning", name: "Porch concrete boot print", framing: "WS", from: [0, 1.65, 7.5], to: [0, 1.85, 8.5], lookFrom: [0, 1.0, 0.3], lookTo: [0, 1.0, 0.3], fov: 40, shake: 0, expression: "soft_smile" },
+  // 24 hallway intro close (MS)
+  { scene: "hallway_intro", name: "Hallway intro close", framing: "MS", from: [0, 1.2, 4.0], to: [0, 1.1, 3.0], lookFrom: [0, 1.1, -2.0], lookTo: [0, 1.1, -2.0], fov: 40, shake: 0, expression: "neutral" },
+  // 25 kitchen fridge close (CU)
+  { scene: "kitchen_fridge", name: "Fridge interior close", framing: "CU", from: [-0.3, 1.2, 2.6], to: [-0.3, 1.15, 2.4], lookFrom: [-0.3, 1.55, -1.6], lookTo: [-0.3, 1.55, -1.6], fov: 30, shake: 0, expression: "neutral" },
+  // 26 porch night window (MS)
+  { scene: "porch_night", name: "Porch window glow", framing: "MS", from: [1.2, 1.6, 4.8], to: [1.0, 1.5, 3.8], lookFrom: [0, 1.1, -1.0], lookTo: [0, 1.1, -1.0], fov: 40, shake: 0, expression: "neutral" },
+  // 27 hallway resident push (MS)
+  { scene: "hallway_resident", name: "Resident pressed wall", framing: "MS", from: [0.4, 1.4, 4.4], to: [0.2, 1.35, 3.4], lookFrom: [-1.5, 1.1, -1.0], lookTo: [-1.5, 1.1, -1.0], fov: 40, shake: 0, expression: "worried" },
+  // 28 vance room broom (MS)
+  { scene: "vance_room", name: "Vance broom swing", framing: "MS", from: [0.4, 1.5, 5.4], to: [0.2, 1.45, 4.4], lookFrom: [0.1, 1.1, -0.3], lookTo: [0.1, 1.1, -0.3], fov: 40, shake: 0, expression: "neutral" },
+  // 29 vance yard wide (WS)
+  { scene: "vance_yard_broom", name: "Yard snapped broom wide", framing: "WS", from: [0,2.2,7.5], to: [0,2.0,9.0], lookFrom: [0, 1.1, 0], lookTo: [0, 1.1, 0], fov: 40, shake: 0, expression: "neutral" },
+  // 30 vance window snow wide (WS)
+  { scene: "vance_window_snow", name: "Snow window wide", framing: "WS", from: [0,1.8,5.5], to: [0,1.6,7.0], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
+  // 31 bedroom wide (WS)
+  { scene: "bedroom", name: "Bedroom wide", framing: "WS", from: [0, 1.6, 7.0], to: [0, 1.5, 5.5], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "worried" },
+  // 32 hallway wet wide (WS)
+  { scene: "hallway_wet", name: "Wet hallway wide", framing: "WS", from: [0, 1.4, 7.0], to: [0, 1.3, 5.5], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
+  // 33 hallway morning wide (WS)
+  { scene: "hallway_morning", name: "Morning hallway wide", framing: "WS", from: [0, 1.4, 7.0], to: [0, 1.3, 5.5], lookFrom: [0, 1.1, -2.0], lookTo: [0, 1.1, -2.0], fov: 40, shake: 0, expression: "soft_smile" },
+  // 34 porch morning wide (WS)
+  { scene: "porch_morning", name: "Porch morning wide", framing: "WS", from: [0, 2.0, 8.0], to: [0, 1.9, 6.5], lookFrom: [0, 1.1, 0.0], lookTo: [0, 0.9, 0.6], fov: 40, shake: 0, expression: "soft_smile" },
+  // 35 bedroom close Jett (CU)
+  { scene: "bedroom", name: "Jett close", framing: "CU", from: [-0.55, 1.2, 2.6], to: [-0.55, 1.18, 2.4], lookFrom: [-0.55, 1.55, -1.25], lookTo: [-0.55, 1.55, -1.25], fov: 30, shake: 0, expression: "worried" },
+  // 36 hallway wet close prints (MS)
+  { scene: "hallway_wet", name: "Wet prints close", framing: "MS", from: [0, 1.0, 4.0], to: [0, 0.9, 3.0], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
 ];
 
 const cutWords = [
-  { k: "You", fb: 120 },
-  { k: "Opening", fb: 260 },
-  { k: "Checking", fb: 380 },
-  { k: "Walking", fb: 520 },
-  { k: "rule", fb: 680 },
-  { k: "Vance", fb: 900 },
-  { k: "morning", fb: 1120 },
-  { k: "window", fb: 1320 },
-  { k: "Jett", fb: 1500 },
-  { k: "midnight", fb: 1720 },
-  { k: "smiled", fb: 1920 },
-  { k: "Five", fb: 2100 },
-  { k: "knob", fb: 2280 },
-  { k: "creaked", fb: 2440 },
-  { k: "indentations", fb: 2620 },
-  { k: "heart", fb: 2800 },
-  { k: "heels", fb: 2980 },
-  { k: "Squelch", fb: 3160 },
-  { k: "doorway", fb: 3320 },
-  { k: "stomp", fb: 3480 },
-  { k: "stopped", fb: 3600 },
-  { k: "Seven", fb: 3620 },
+  { k: "stay", fb: 24 },
+  { k: "You", fb: 51 },
+  { k: "moving", fb: 75 },
+  { k: "Opening", fb: 105 },
+  { k: "Checking", fb: 150 },
+  { k: "Walking", fb: 200 },
+  { k: "rule", fb: 242 },
+  { k: "Vance", fb: 290 },
+  { k: "morning", fb: 345 },
+  { k: "broom", fb: 385 },
+  { k: "Jett", fb: 437 },
+  { k: "nights", fb: 483 },
+  { k: "thump", fb: 533 },
+  { k: "smiled", fb: 608 },
+  { k: "Five", fb: 688 },
+  { k: "knob", fb: 778 },
+  { k: "creaked", fb: 848 },
+  { k: "indentations", fb: 933 },
+  { k: "heart", fb: 1028 },
+  { k: "stared", fb: 1106 },
+  { k: "stopped", fb: 1188 },
+  { k: "heels", fb: 1276 },
+  { k: "Squelch", fb: 1348 },
+  { k: "bare", fb: 1440 },
+  { k: "Nobody", fb: 1560 },
+  { k: "linen", fb: 1710 },
+  { k: "gust", fb: 1890 },
+  { k: "between", fb: 2100 },
+  { k: "stomp", fb: 2265 },
+  { k: "dead", fb: 2460 },
+  { k: "Slowly", fb: 2685 },
+  { k: "Seven", fb: 2820 },
+  { k: "again", fb: 3060 },
+  { k: "concrete", fb: 3260 },
+  { k: "Even", fb: 3440 },
 ];
 
 const cuts: number[] = [0];
@@ -155,6 +200,7 @@ for (let i = 0; i < uniq.length - 1; i++) {
     index: i + 1,
     name: spec.name,
     scene: spec.scene,
+    framing: spec.framing,
     startFrame: start,
     endFrame: end,
     from: spec.from,
@@ -168,18 +214,18 @@ for (let i = 0; i < uniq.length - 1; i++) {
 }
 
 export const PREVIEW_SHOT_IDS: string[] = [
-  "shot_1", // hallway_intro
-  "shot_2", // kitchen_fridge
-  "shot_3", // porch_night
-  "shot_5", // hallway_resident
-  "shot_6", // vance_room
-  "shot_7", // vance_yard_broom
-  "shot_8", // vance_window_snow
-  "shot_9", // bedroom
-  "shot_12", // doorknob
-  "shot_17", // hallway_wet
-  "shot_21", // hallway_morning
-  "shot_22", // porch_morning
+  "shot_1",
+  "shot_3",
+  "shot_4",
+  "shot_6",
+  "shot_7",
+  "shot_8",
+  "shot_9",
+  "shot_12",
+  "shot_18",
+  "shot_22",
+  "shot_23",
+  "shot_33",
 ];
 
 export function getShotIndex(frame: number): number {
