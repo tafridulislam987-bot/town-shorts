@@ -351,11 +351,11 @@ jobs:
             if [ -f out/sfx.wav ]; then
               ffmpeg -hide_banner -loglevel warning -y -i out/final.mp4 -i voice/voice.wav -i out/sfx.wav \
                 -filter_complex "[1:a]apad[va]; [2:a]apad[sa]; [va][sa]amix=inputs=2:duration=first:dropout_transition=2[mx]; [mx]loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
-                -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -shortest out/final_audio.mp4
+                -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -t $(awk -v n="${{ needs.prepare.outputs.totalFrames }}" -v f="${{ needs.prepare.outputs.fps }}" 'BEGIN { printf "%.3f", n / f }') out/final_audio.mp4
             else
               ffmpeg -hide_banner -loglevel warning -y -i out/final.mp4 -i voice/voice.wav \
                 -filter_complex "[1:a]apad,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
-                -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -shortest out/final_audio.mp4
+                -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -t $(awk -v n="${{ needs.prepare.outputs.totalFrames }}" -v f="${{ needs.prepare.outputs.fps }}" 'BEGIN { printf "%.3f", n / f }') out/final_audio.mp4
             fi
             mv out/final_audio.mp4 out/final.mp4
           else
