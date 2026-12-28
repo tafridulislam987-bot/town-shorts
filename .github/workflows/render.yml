@@ -42,6 +42,7 @@ jobs:
   prepare:
     name: Plan render chunks
     needs: [voice]
+    if: ${{ always() && (needs.voice.result == 'success' || needs.voice.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -63,6 +64,16 @@ jobs:
         with:
           name: voice
           path: voice
+        continue-on-error: true
+
+      - name: Download voice artifacts (from run_id, for stitch-only)
+        if: ${{ github.event.inputs.run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: voice
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
 
       - name: Compute equal frame ranges
@@ -251,7 +262,7 @@ jobs:
   stitch:
     name: Stitch chunks into final MP4
     needs: [prepare, render, voice]
-    if: ${{ always() && needs.prepare.result == 'success' && github.event.inputs.preview_stills != 'true' }}
+    if: ${{ always() && needs.prepare.result == 'success' && github.event.inputs.preview_stills != 'true' && ( (github.event_name == 'workflow_dispatch' && inputs.run_id != '' && inputs.run_id != null && (inputs.stitch_only == true || inputs.stitch_only == 'true' || inputs.stitch_only == '' || inputs.stitch_only == null)) || (needs.render.result == 'success' && needs.voice.result == 'success') ) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
