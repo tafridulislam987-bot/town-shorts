@@ -494,7 +494,7 @@ jobs:
           python - <<'PY'
           import glob, os
           from PIL import Image, ImageDraw, ImageFont
-          files = sorted(glob.glob('out/stills/still_*.png'))
+          files = sorted(glob.glob('out/stills/still_*.png'), key=lambda p: int(''.join(c for c in os.path.basename(p) if c.isdigit()) or 0))
           if not files:
               raise SystemExit('no stills rendered')
           imgs = [Image.open(f) for f in files]

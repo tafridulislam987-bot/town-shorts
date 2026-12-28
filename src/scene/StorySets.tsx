@@ -157,7 +157,7 @@ const RESIDENT_DEF: ActorDef = {
   face: "noob",
   position: [0, 0, 0],
   rotationY: 0,
-  scale: 0.9,
+  scale: 0.765,
   phase: 2,
 };
 
@@ -529,10 +529,8 @@ const HallwayResident: React.FC<{ frame: number }> = ({ frame }) => {
 // ---------------------------------------------------------------------------
 
 const VanceRoom: React.FC<{ frame: number }> = ({ frame }) => {
-  const t = frame / FPS;
   const floorTex = useMemo(() => makeWoodPlankTexture("#4A3020", "#2A1A10", "#6A4A30"), []);
   const wallTex = useMemo(() => makePlasterTexture("#2A3450", "#344060"), []);
-  const sweep = Math.sin(t * 7);
   return (
     <group>
       <color attach="background" args={["#1a2840"]} />
@@ -558,17 +556,22 @@ const VanceRoom: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       {/* Vance */}
       <DressedCharacter def={VANCE_DEF} position={[-0.3, 0, -0.5]} rotationY={0.3} frame={frame} idle={0.6} />
-      {/* broom swinging */}
-      <group position={[-0.1, 1.1, -0.3]} rotation={[1.1, 0.2, sweep * 0.5]}>
+      {/* broom in right hand, angled outward & downward, bristles on floor */}
+      <group position={[0.75, 0.52, -0.3]} rotation={[0, 0, Math.atan2(0.4, 0.96)]}>
         <mesh castShadow position={[0, 0, 0]}>
-          <cylinderGeometry args={[0.04, 0.04, 2.2, 8]} />
+          <cylinderGeometry args={[0.04, 0.04, 1.05, 8]} />
           <meshStandardMaterial color="#6B3D27" roughness={0.8} />
         </mesh>
-        <mesh position={[0, -1.05, 0]}>
-          <boxGeometry args={[0.6, 0.12, 0.12]} />
-          <meshStandardMaterial color="#8B5A3A" roughness={0.9} />
-        </mesh>
       </group>
+      <mesh position={[0.95, 0.04, -0.3]} castShadow>
+        <boxGeometry args={[0.7, 0.12, 0.16]} />
+        <meshStandardMaterial color="#D2A65A" roughness={0.9} />
+      </mesh>
+      {/* handle upper from hand */}
+      <mesh position={[0.55, 1.0, -0.3]} castShadow>
+        <sphereGeometry args={[0.05, 8, 6]} />
+        <meshStandardMaterial color="#6B3D27" roughness={0.8} />
+      </mesh>
       {/* dusty boot prints */}
       {[0.4, 0.6, 0.9, 1.2].map((x, i) => (
         <BootPrintIndent key={i} position={[x, 0, -0.2 + i * 0.2]} rotationY={0.1} />
@@ -582,33 +585,57 @@ const VanceRoom: React.FC<{ frame: number }> = ({ frame }) => {
 // ---------------------------------------------------------------------------
 
 const VanceYardBroom: React.FC<{ frame: number }> = () => {
+  const grassTex = useMemo(() => makeGrassTexture(), []);
   return (
     <group>
-      <color attach="background" args={["#d9ecff"]} />
+      <color attach="background" args={["#cde6ff"]} />
       <hemisphereLight color="#FFF2D1" groundColor="#4A6A2A" intensity={1.0} />
       <directionalLight color="#fff2d1" intensity={2.4} position={[4, 8, 6]} castShadow />
       {/* grass ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[20, 20]} />
-        <meshStandardMaterial color="#2A6A3A" roughness={0.9} />
+        <planeGeometry args={[40, 40]} />
+        <meshStandardMaterial map={grassTex} roughness={0.9} />
       </mesh>
-      {/* snapped broom half A (laid flat) */}
-      <mesh position={[-0.45, 0.05, 0.1]} rotation={[Math.PI / 2, 0, 0.3]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, 1.1, 8]} />
+      {/* grass tufts */}
+      {Array.from({ length: 18 }).map((_, i) => {
+        const x = (i % 6 - 2.5) * 1.2 + (i % 2) * 0.4;
+        const z = Math.floor(i / 6) * 1.6 - 2.0;
+        return (
+          <mesh key={i} position={[x, 0.05, z]}>
+            <coneGeometry args={[0.06, 0.18, 6]} />
+            <meshStandardMaterial color="#3A7A3A" roughness={0.9} />
+          </mesh>
+        );
+      })}
+      {/* wooden fence along -Z */}
+      <mesh position={[0, 0.6, -6]} receiveShadow castShadow>
+        <boxGeometry args={[12, 1.2, 0.15]} />
+        <meshStandardMaterial color="#6A4020" roughness={0.7} />
+      </mesh>
+      {/* fence posts */}
+      {[-4, -2, 0, 2, 4].map((x) => (
+        <mesh key={x} position={[x, 1.0, -6]} castShadow>
+          <boxGeometry args={[0.12, 2.0, 0.18]} />
+          <meshStandardMaterial color="#4A2E18" roughness={0.7} />
+        </mesh>
+      ))}
+      {/* broken broom half A (thicker, laid flat) */}
+      <mesh position={[-0.5, 0.04, 0.1]} rotation={[Math.PI / 2, 0, 0.4]} castShadow>
+        <cylinderGeometry args={[0.045, 0.045, 1.2, 8]} />
         <meshStandardMaterial color="#6B3D27" roughness={0.8} />
       </mesh>
-      {/* snapped broom half B + bristle (laid flat) */}
-      <mesh position={[0.55, 0.05, -0.15]} rotation={[Math.PI / 2, 0, 0.8]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, 0.9, 8]} />
+      {/* broken broom half B + wide bristle head (laid flat) */}
+      <mesh position={[0.55, 0.04, -0.1]} rotation={[Math.PI / 2, 0, -0.5]} castShadow>
+        <cylinderGeometry args={[0.045, 0.045, 1.0, 8]} />
         <meshStandardMaterial color="#6B3D27" roughness={0.8} />
       </mesh>
-      <mesh position={[0.55, 0.05, -0.15]} rotation={[Math.PI / 2, 0, 0.8]}>
-        <boxGeometry args={[0.5, 0.06, 0.12]} />
-        <meshStandardMaterial color="#8B5A3A" roughness={0.9} />
+      <mesh position={[1.0, 0.04, -0.25]} rotation={[Math.PI / 2, 0, -0.5]} castShadow>
+        <boxGeometry args={[0.8, 0.14, 0.22]} />
+        <meshStandardMaterial color="#D2A65A" roughness={0.9} />
       </mesh>
-      {/* splintered break gap */}
+      {/* jagged splintered break gap */}
       <mesh position={[0, 0.05, 0]}>
-        <boxGeometry args={[0.12, 0.08, 0.12]} />
+        <boxGeometry args={[0.16, 0.1, 0.16]} />
         <meshStandardMaterial color="#2A1A10" roughness={0.9} />
       </mesh>
     </group>
@@ -619,14 +646,53 @@ const VanceYardBroom: React.FC<{ frame: number }> = () => {
 // Scene: vance_window_snow
 // ---------------------------------------------------------------------------
 
-const VanceWindowSnow: React.FC<{ frame: number }> = () => {
-  const snowTex = useMemo(() => null, []);
-  void snowTex;
+const VanceWindowSnow: React.FC<{ frame: number }> = ({ frame }) => {
+  const t = frame / FPS;
+  const skyTex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 512;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#132447');
+    g.addColorStop(1, '#091124');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 512);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }, []);
   return (
     <group>
-      <color attach="background" args={["#132242"]} />
+      <color attach="background" args={["#132447"]} />
+      {skyTex && (
+        <mesh position={[0, 4, -8]}>
+          <planeGeometry args={[30, 20]} />
+          <meshBasicMaterial map={skyTex} side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+      )}
       <hemisphereLight color="#3b5180" groundColor="#0a1226" intensity={0.6} />
       <directionalLight color="#9cb8f0" intensity={1.2} position={[2, 5, 3]} castShadow />
+      {/* crescent moon */}
+      <mesh position={[4, 6, -7]}>
+        <sphereGeometry args={[0.6, 16, 12]} />
+        <meshBasicMaterial color="#E8F0FF" toneMapped={false} />
+      </mesh>
+      <mesh position={[4.25, 6.05, -6.9]}>
+        <sphereGeometry args={[0.5, 16, 12]} />
+        <meshBasicMaterial color="#132447" toneMapped={false} />
+      </mesh>
+      {/* dark fence/pine silhouettes at z=-3.5 */}
+      <mesh position={[0, 0.6, -3.5]}>
+        <boxGeometry args={[12, 1.2, 0.1]} />
+        <meshBasicMaterial color="#05080F" />
+      </mesh>
+      {[-3, -1, 1.5, 3.5].map((x, i) => (
+        <mesh key={i} position={[x, 1.6, -3.5]}>
+          <coneGeometry args={[0.7, 3.2, 6]} />
+          <meshBasicMaterial color="#05080F" />
+        </mesh>
+      ))}
       {/* snow ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[8, 6]} />
@@ -638,31 +704,43 @@ const VanceWindowSnow: React.FC<{ frame: number }> = () => {
       ].map((p, i) => (
         <BootPrintIndent key={i} position={[p[0], 0.01, p[1]]} rotationY={0} color="#1A2A3A" />
       ))}
+      {/* falling snow particles */}
+      {Array.from({ length: 70 }).map((_, i) => {
+        const x = ((i * 37) % 20) - 10;
+        const z = ((i * 53) % 12) - 6;
+        const y = (t * 2 + i * 0.37) % 6;
+        return (
+          <mesh key={i} position={[x * 0.4, 6 - y, z * 0.4]}>
+            <sphereGeometry args={[0.03, 6, 6]} />
+            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.7} toneMapped={false} />
+          </mesh>
+        );
+      })}
       {/* window frame foreground overlay at z=2.6 */}
       <group position={[0, 0, 2.6]}>
         <mesh position={[-1.2, 1.2, 0]}>
-          <boxGeometry args={[0.06, 2.4, 0.04]} />
+          <boxGeometry args={[0.04, 2.4, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
         <mesh position={[1.2, 1.2, 0]}>
-          <boxGeometry args={[0.06, 2.4, 0.04]} />
+          <boxGeometry args={[0.04, 2.4, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
         <mesh position={[0, 2.4, 0]}>
-          <boxGeometry args={[2.4, 0.06, 0.04]} />
+          <boxGeometry args={[2.4, 0.04, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
         <mesh position={[0, 0, 0]}>
-          <boxGeometry args={[2.4, 0.06, 0.04]} />
+          <boxGeometry args={[2.4, 0.04, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
-        {/* mullion cross */}
+        {/* mullion cross (thin) */}
         <mesh position={[0, 1.2, 0]}>
-          <boxGeometry args={[0.06, 2.4, 0.04]} />
+          <boxGeometry args={[0.04, 2.4, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
         <mesh position={[0, 1.2, 0]}>
-          <boxGeometry args={[2.4, 0.06, 0.04]} />
+          <boxGeometry args={[2.4, 0.04, 0.04]} />
           <meshStandardMaterial color="#1A1208" />
         </mesh>
       </group>
@@ -734,9 +812,9 @@ const Bedroom: React.FC<{ frame: number }> = ({ frame }) => {
         <boxGeometry args={[1.6, 0.18, 0.7]} />
         <meshStandardMaterial color="#F0E8D8" roughness={0.85} />
       </mesh>
-      {/* blanket over lower torso/legs */}
-      <mesh position={[-0.55, 0.66, -0.3]} castShadow>
-        <boxGeometry args={[2.3, 0.2, 1.6]} />
+      {/* raised folded blue blanket covering chest/shoulders down to feet */}
+      <mesh position={[-0.55, 0.67, -0.05]} castShadow>
+        <boxGeometry args={[2.3, 0.22, 2.2]} />
         <meshStandardMaterial color="#3A5A8A" roughness={0.9} />
       </mesh>
       {/* Jett reclined (head & shoulders at pillow, not feet) */}
@@ -992,7 +1070,7 @@ const PorchMorning: React.FC<{ frame: number }> = ({ frame }) => {
         </mesh>
       ))}
       {/* Jett standing */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0, -0.35]} rotationY={0} frame={frame} idle={0.4} />
+      <DressedCharacter def={JETT_DEF} position={[0, -0.15, -0.35]} rotationY={0} frame={frame} idle={0.4} />
       {/* muddy boot print on concrete */}
       <BootPrintIndent position={[0, -0.16, 2.0]} rotationY={Math.PI} scale={1.05} color="#1A1A1A" />
     </group>
