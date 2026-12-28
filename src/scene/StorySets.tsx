@@ -6,6 +6,14 @@ import { staticFile } from "remotion";
 import { useCurrentFrame } from "remotion";
 import { FPS } from "../styleConfig";
 import { getSetIndex } from "./sets";
+import {
+  PORCH_BOOT_PRINT,
+  PORCH_JETT_POS,
+  VANCE_POS,
+  VANCE_BROOM_POS,
+  JETT_BED_HEAD_POS,
+  BEDROOM_DOOR_POS,
+} from "./layout";
 import { getShot } from "./shots";
 import { makeFaceTexture } from "./textures";
 import { applyPose, CharacterPose } from "./Cast";
@@ -417,12 +425,22 @@ const Set1: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       {/* Front door */}
       <DoorFrame position={[0, 0, -7.8]} doorColor="#2A1B12" open={0.15 + Math.sin(t * 0.5) * 0.05} />
-      {/* Glowing windows */}
+      {/* Glowing windows with dark mullions */}
       {[-3, 3].map((x) => (
-        <mesh key={x} position={[x, 3.2, -7.78]}>
-          <planeGeometry args={[1.4, 1.6]} />
-          <meshBasicMaterial color="#FFB45C" toneMapped={false} />
-        </mesh>
+        <group key={x} position={[x, 3.2, -7.78]}>
+          <mesh>
+            <planeGeometry args={[1.4, 1.6]} />
+            <meshBasicMaterial color="#FFB45C" toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.01]}>
+            <planeGeometry args={[0.06, 1.6]} />
+            <meshBasicMaterial color="#1A1208" toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.01]}>
+            <planeGeometry args={[1.4, 0.06]} />
+            <meshBasicMaterial color="#1A1208" toneMapped={false} />
+          </mesh>
+        </group>
       ))}
       {/* Trees/bushes */}
       {[-6, 6].map((x, i) => (
@@ -482,9 +500,9 @@ const Set2: React.FC<{ frame: number }> = ({ frame }) => {
         <meshStandardMaterial map={carpetTex} roughness={0.95} />
       </mesh>
       {/* Mr. Vance character with broom */}
-      <DressedCharacter def={VANCE_DEF} position={[-1.5, 0, -1]} rotationY={0.3} frame={frame} />
+      <DressedCharacter def={VANCE_DEF} position={VANCE_POS} rotationY={0.3} frame={frame} />
       {/* Broom (handle to hands, bristles to floor) */}
-      <group position={[-1.2, 1.6, -0.5]} rotation={[1.05, 0.4, 0.2]}>
+      <group position={VANCE_BROOM_POS} rotation={[1.05, 0.4, 0.2]}>
         <mesh castShadow position={[0, 0, 0]}>
           <cylinderGeometry args={[0.04, 0.04, 2.2, 8]} />
           <meshStandardMaterial color="#6B3D27" roughness={0.8} />
@@ -571,8 +589,10 @@ const Set3: React.FC<{ frame: number }> = ({ frame }) => {
           <meshStandardMaterial color="#F0E8D8" roughness={0.85} />
         </mesh>
       </group>
-      {/* Jett tucked under blanket (on mattress, not standing) */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0.85, -4.0]} rotationY={0} frame={frame} idle={0.3} />
+      {/* Jett tucked under blanket (reclined, not standing on mattress) */}
+      <group position={[JETT_BED_HEAD_POS[0], 0.8, JETT_BED_HEAD_POS[2]]} rotation={[-0.9, 0, 0]}>
+        <DressedCharacter def={JETT_DEF} position={[0, 0, 0]} rotationY={0} frame={frame} idle={0.3} />
+      </group>
       {/* blanket over lower torso/legs */}
       <mesh position={[0, 0.95, -3.2]} castShadow>
         <boxGeometry args={[2.3, 0.18, 2.0]} />
@@ -594,7 +614,7 @@ const Set3: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       <pointLight position={[2.2, 1.1, -2.5]} color="#FFB45C" intensity={18} distance={8} decay={2} />
       {/* Framed door */}
-      <DoorFrame position={[3.6, 0, -1.5]} rotationY={-Math.PI / 2} doorColor="#2A1B12" open={0} />
+      <DoorFrame position={BEDROOM_DOOR_POS} rotationY={-Math.PI / 2} doorColor="#2A1B12" open={0} />
       {/* Boot prints pausing outside door */}
       <BootPrintIndent position={[3.0, 0, -1.5]} rotationY={Math.PI / 2} />
       <BootPrintIndent position={[2.6, 0, -1.5]} rotationY={Math.PI / 2} />
@@ -650,10 +670,12 @@ const Set4: React.FC<{ frame: number }> = ({ frame }) => {
           <meshStandardMaterial color="#F0E8D8" roughness={0.85} />
         </mesh>
       </group>
-      {/* Jett shocked under blanket */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0.9, -4.2]} rotationY={0} frame={frame} idle={0.15} />
+      {/* Jett shocked under blanket (reclined) */}
+      <group position={[JETT_BED_HEAD_POS[0], 0.85, JETT_BED_HEAD_POS[2] - 0.2]} rotation={[-0.9, 0, 0]}>
+        <DressedCharacter def={JETT_DEF} position={[0, 0, 0]} rotationY={0} frame={frame} idle={0.15} />
+      </group>
       {/* Door swung open on hinges showing dark hallway */}
-      <DoorFrame position={[3.6, 0, -1.5]} rotationY={-Math.PI / 2} doorColor="#2A1B12" open={1} />
+      <DoorFrame position={BEDROOM_DOOR_POS} rotationY={-Math.PI / 2} doorColor="#2A1B12" open={1} />
       {/* Dark wood hallway beyond door */}
       <group position={[5.5, 0, -1.5]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
@@ -871,9 +893,9 @@ const Set6: React.FC<{ frame: number }> = ({ frame }) => {
         <meshStandardMaterial map={concreteTex} roughness={0.85} />
       </mesh>
       {/* Jett grounded on porch deck */}
-      <DressedCharacter def={JETT_DEF} position={[0, 0.3, -4.6]} rotationY={0} frame={frame} idle={0.4} />
+      <DressedCharacter def={JETT_DEF} position={PORCH_JETT_POS} rotationY={0} frame={frame} idle={0.4} />
       {/* Last boot print in wet concrete facing away toward street */}
-      <BootPrintIndent position={[0, 0.02, -1.0]} rotationY={Math.PI} scale={1.05} color="#1A1A1A" />
+      <BootPrintIndent position={PORCH_BOOT_PRINT} rotationY={Math.PI} scale={1.05} color="#1A1A1A" />
       {/* Wet concrete puddle */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -1.0]}>
         <circleGeometry args={[0.9, 32]} />

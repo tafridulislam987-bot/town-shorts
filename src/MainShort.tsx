@@ -113,6 +113,7 @@ const Captions: React.FC = () => {
   const { fps } = useVideoConfig();
   const captions = STYLE.captions;
   const useTimings = TIMING_WORDS.length > 0 && TIMING_START_FRAMES.length === TIMING_WORDS.length;
+  const isFallback = useTimings && TIMING_WORDS.length < 50;
   const words = useTimings ? TIMING_WORDS : captions.words;
   const starts = useTimings ? TIMING_START_FRAMES : captions.wordStartFrames;
 
@@ -121,6 +122,11 @@ const Captions: React.FC = () => {
     if (frame >= starts[i]) wordIndex = i;
     else break;
   }
+  // In preview fallback (committed snippet), avoid sticking on the last word.
+  const blankCaption =
+    isFallback &&
+    words.length > 0 &&
+    frame > starts[words.length - 1] + 30;
 
   const localFrame = frame - starts[wordIndex];
   const pop = spring({
@@ -168,7 +174,7 @@ const Captions: React.FC = () => {
           whiteSpace: "nowrap",
         }}
       >
-        {words[wordIndex]}
+        {blankCaption ? "" : words[wordIndex]}
       </div>
     </div>
   );

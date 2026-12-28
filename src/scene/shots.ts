@@ -2,6 +2,16 @@ import { TIMING_WORDS, TIMING_START_FRAMES } from "../timings.generated";
 import { DURATION_FRAMES } from "../duration.generated";
 
 import { getSetAnchors } from "./sets";
+import {
+  VANCE_POS,
+  VANCE_HEAD_Y,
+  JETT_BED_HEAD_POS,
+  DOORKNOB_POS,
+  CARPET_BOOT_PRINTS_POS,
+  HALLWAY_WET_PRINTS_POS,
+  THRESHOLD_STOMP_POS,
+  PORCH_CENTER,
+} from "./layout";
 
 export type Vec3 = [number, number, number];
 
@@ -9,6 +19,7 @@ export type Expression = "smile" | "worried" | "shocked" | "neutral" | "soft_smi
 
 export type Shot = {
   id: string;
+  name: string;
   setIndex: number;
   start: number;
   end: number;
@@ -53,34 +64,34 @@ const CAMS: CamSpec[] = [
   { from: [3.0, 2.8, 6.0], to: [1.5, 2.4, 4.0], lookFrom: [0.0, 1.8, -2.0], lookTo: [0.0, 1.8, -2.0], fov: 36, shake: 0, expression: "neutral" },
   { from: [0.0, 3.0, 7.0], to: [0.0, 2.6, 5.5], lookFrom: [0.0, 1.6, -3.0], lookTo: [0.0, 1.6, -3.0], fov: 34, shake: 0, expression: "neutral" },
   // Set 2 Mr. Vance
-  { from: [2.8, 2.6, 4.0], to: [1.6, 2.2, 2.5], lookFrom: [-1.5, 1.6, -1.0], lookTo: [-1.5, 1.6, -1.0], fov: 34, shake: 0, expression: "neutral" },
+  { from: [VANCE_POS[0], 2.2, VANCE_POS[2] + 6.0], to: [VANCE_POS[0], 1.8, VANCE_POS[2] + 5.0], lookFrom: [VANCE_POS[0], VANCE_POS[1] + VANCE_HEAD_Y, VANCE_POS[2]], lookTo: [VANCE_POS[0], VANCE_POS[1] + VANCE_HEAD_Y, VANCE_POS[2]], fov: 34, shake: 0, expression: "neutral" },
   { from: [0.0, 2.0, 6.0], to: [0.0, 1.6, 4.5], lookFrom: [0.0, 0.3, -4.0], lookTo: [0.0, 0.3, -4.0], fov: 36, shake: 0, expression: "neutral" },
   { from: [4.0, 3.0, -2.0], to: [2.5, 2.6, -3.5], lookFrom: [0.0, 2.0, -7.0], lookTo: [0.0, 2.0, -7.0], fov: 32, shake: 0, expression: "neutral" },
-  { from: [0.0, 3.4, 9.0], to: [0.0, 3.0, 7.5], lookFrom: [0.0, 1.8, -3.0], lookTo: [0.0, 1.8, -3.0], fov: 38, shake: 0, expression: "neutral" },
+  { from: [0.0, 2.0, JETT_BED_HEAD_POS[2] + 4.8], to: [0.0, 1.6, JETT_BED_HEAD_POS[2] + 3.8], lookFrom: [JETT_BED_HEAD_POS[0], JETT_BED_HEAD_POS[1], JETT_BED_HEAD_POS[2]], lookTo: [JETT_BED_HEAD_POS[0], JETT_BED_HEAD_POS[1], JETT_BED_HEAD_POS[2]], fov: 30, shake: 0, expression: "smile" },
   // Set 3 Jett routine
   { from: [0.0, 2.0, 3.0], to: [0.0, 1.6, 2.0], lookFrom: [0.0, 1.2, -4.2], lookTo: [0.0, 1.2, -4.2], fov: 30, shake: 0, expression: "smile" },
   { from: [2.5, 2.0, -1.5], to: [1.5, 1.6, -1.5], lookFrom: [3.0, 1.2, -1.5], lookTo: [2.8, 1.0, -1.5], fov: 32, shake: 0, expression: "neutral" },
   { from: [0.0, 1.6, 2.0], to: [0.0, 1.4, 1.6], lookFrom: [0.0, 1.0, -4.0], lookTo: [0.0, 1.0, -4.0], fov: 28, shake: 0, expression: "smile" },
-  { from: [0.0, 2.4, 5.0], to: [0.0, 2.0, 4.0], lookFrom: [0.0, 1.6, -3.2], lookTo: [0.0, 1.6, -3.2], fov: 36, shake: 0, expression: "smile" },
+  { from: [DOORKNOB_POS[0], 1.4, DOORKNOB_POS[2] + 1.8], to: [DOORKNOB_POS[0], 1.2, DOORKNOB_POS[2] + 1.2], lookFrom: [DOORKNOB_POS[0], DOORKNOB_POS[1], DOORKNOB_POS[2]], lookTo: [DOORKNOB_POS[0], DOORKNOB_POS[1], DOORKNOB_POS[2]], fov: 26, shake: 0, expression: "worried" },
   // Set 4 Day Five
-  { from: [0.0, 1.2, 2.5], to: [0.0, 1.0, 2.0], lookFrom: [0.0, 1.0, -0.5], lookTo: [0.0, 1.0, -0.5], fov: 26, shake: 0, expression: "worried" },
-  { from: [2.0, 1.6, 2.0], to: [1.0, 1.4, 1.0], lookFrom: [3.6, 1.3, -1.5], lookTo: [3.6, 1.3, -1.5], fov: 30, shake: 0, expression: "worried" },
+  { from: [CARPET_BOOT_PRINTS_POS[0], 1.6, CARPET_BOOT_PRINTS_POS[2] + 3.0], to: [CARPET_BOOT_PRINTS_POS[0], 1.2, CARPET_BOOT_PRINTS_POS[2] + 2.4], lookFrom: [CARPET_BOOT_PRINTS_POS[0], 0.0, CARPET_BOOT_PRINTS_POS[2]], lookTo: [CARPET_BOOT_PRINTS_POS[0], 0.0, CARPET_BOOT_PRINTS_POS[2]], fov: 28, shake: 0, expression: "worried" },
+  { from: [0.0, 1.2, JETT_BED_HEAD_POS[2] + 2.8], to: [0.0, 1.0, JETT_BED_HEAD_POS[2] + 2.2], lookFrom: [JETT_BED_HEAD_POS[0], JETT_BED_HEAD_POS[1], JETT_BED_HEAD_POS[2]], lookTo: [JETT_BED_HEAD_POS[0], JETT_BED_HEAD_POS[1], JETT_BED_HEAD_POS[2]], fov: 26, shake: 0, expression: "shocked" },
   { from: [-0.5, 0.6, 3.0], to: [0.5, 0.4, 1.5], lookFrom: [0.0, 0.2, -2.5], lookTo: [0.0, 0.2, -3.0], fov: 24, shake: 0, expression: "worried" },
-  { from: [0.0, 1.6, 3.0], to: [0.0, 1.4, 2.2], lookFrom: [0.0, 1.0, -4.2], lookTo: [0.0, 1.0, -4.2], fov: 28, shake: 0, expression: "shocked" },
+  { from: [HALLWAY_WET_PRINTS_POS[0], 1.6, HALLWAY_WET_PRINTS_POS[2] + 3.0], to: [HALLWAY_WET_PRINTS_POS[0], 1.2, HALLWAY_WET_PRINTS_POS[2] + 2.4], lookFrom: [HALLWAY_WET_PRINTS_POS[0], 0.0, HALLWAY_WET_PRINTS_POS[2]], lookTo: [HALLWAY_WET_PRINTS_POS[0], 0.0, HALLWAY_WET_PRINTS_POS[2]], fov: 28, shake: 0, expression: "shocked" },
   { from: [1.0, 1.2, 2.0], to: [0.5, 1.0, 1.5], lookFrom: [0.5, 0.3, -3.0], lookTo: [0.5, 0.3, -3.3], fov: 26, shake: 0, expression: "shocked" },
   { from: [3.0, 1.6, 1.0], to: [2.0, 1.4, 0.0], lookFrom: [4.0, 0.3, -1.5], lookTo: [3.5, 0.3, -1.5], fov: 28, shake: 0, expression: "shocked" },
   { from: [3.0, 1.4, 2.0], to: [2.0, 1.2, 1.0], lookFrom: [4.2, 0.3, -1.5], lookTo: [3.8, 0.3, -1.5], fov: 26, shake: 0, expression: "shocked" },
   // Set 5 Climax
-  { from: [1.0, 2.0, 3.0], to: [0.5, 1.6, 2.0], lookFrom: [3.0, 1.4, -1.5], lookTo: [2.8, 1.4, -1.5], fov: 30, shake: 0, expression: "shocked" },
-  { from: [2.0, 1.4, 2.5], to: [1.5, 1.2, 1.8], lookFrom: [2.7, 0.3, -1.5], lookTo: [2.7, 0.3, -1.5], fov: 26, shake: 0, expression: "shocked" },
+  { from: [THRESHOLD_STOMP_POS[0], 2.0, THRESHOLD_STOMP_POS[2] + 4.5], to: [THRESHOLD_STOMP_POS[0], 1.6, THRESHOLD_STOMP_POS[2] + 3.8], lookFrom: [THRESHOLD_STOMP_POS[0], 0.0, THRESHOLD_STOMP_POS[2]], lookTo: [THRESHOLD_STOMP_POS[0], 0.0, THRESHOLD_STOMP_POS[2]], fov: 30, shake: 0.6, expression: "shocked" },
+  { from: [THRESHOLD_STOMP_POS[0], 2.0, THRESHOLD_STOMP_POS[2] + 4.5], to: [THRESHOLD_STOMP_POS[0], 1.6, THRESHOLD_STOMP_POS[2] + 3.8], lookFrom: [THRESHOLD_STOMP_POS[0], 0.0, THRESHOLD_STOMP_POS[2]], lookTo: [THRESHOLD_STOMP_POS[0], 0.0, THRESHOLD_STOMP_POS[2]], fov: 26, shake: 0.6, expression: "shocked" },
   { from: [1.5, 1.6, 3.0], to: [1.0, 1.4, 2.2], lookFrom: [2.7, 0.3, -1.5], lookTo: [2.7, 0.3, -1.5], fov: 30, shake: 0.6, expression: "shocked" },
   { from: [3.5, 1.6, 1.0], to: [4.5, 1.4, -0.5], lookFrom: [4.0, 0.3, -1.5], lookTo: [5.0, 0.3, -2.0], fov: 28, shake: 0.15, expression: "worried" },
   { from: [4.0, 1.8, 0.0], to: [5.0, 1.6, -1.0], lookFrom: [4.5, 0.3, -2.0], lookTo: [5.5, 0.3, -3.0], fov: 30, shake: 0, expression: "worried" },
   // Set 6 Day Seven
-  { from: [0.0, 3.0, 6.0], to: [0.0, 2.6, 4.5], lookFrom: [0.0, 1.8, -2.0], lookTo: [0.0, 1.8, -2.0], fov: 38, shake: 0, expression: "soft_smile" },
-  { from: [0.0, 2.0, 3.0], to: [0.0, 1.6, 2.0], lookFrom: [0.0, 1.2, -4.6], lookTo: [0.0, 1.0, -4.6], fov: 30, shake: 0, expression: "soft_smile" },
-  { from: [0.0, 1.2, 1.0], to: [0.0, 1.0, 0.6], lookFrom: [0.0, 0.2, -1.0], lookTo: [0.0, 0.1, -1.0], fov: 24, shake: 0, expression: "neutral" },
-  { from: [0.0, 2.0, 4.0], to: [0.0, 1.6, 2.5], lookFrom: [0.0, 0.5, -1.0], lookTo: [0.0, 0.4, -1.0], fov: 34, shake: 0, expression: "soft_smile" },
+  { from: [0.0, 2.0, PORCH_CENTER[2] + 6.5], to: [0.0, 2.0, PORCH_CENTER[2] + 5.2], lookFrom: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], lookTo: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], fov: 38, shake: 0, expression: "soft_smile" },
+  { from: [0.0, 2.0, PORCH_CENTER[2] + 6.5], to: [0.0, 2.0, PORCH_CENTER[2] + 5.2], lookFrom: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], lookTo: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], fov: 30, shake: 0, expression: "soft_smile" },
+  { from: [0.0, 2.0, PORCH_CENTER[2] + 6.5], to: [0.0, 2.0, PORCH_CENTER[2] + 5.2], lookFrom: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], lookTo: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], fov: 24, shake: 0, expression: "neutral" },
+  { from: [0.0, 2.0, PORCH_CENTER[2] + 6.5], to: [0.0, 2.0, PORCH_CENTER[2] + 5.2], lookFrom: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], lookTo: [PORCH_CENTER[0], PORCH_CENTER[1], PORCH_CENTER[2]], fov: 34, shake: 0, expression: "soft_smile" },
 ];
 
 // Build cut frames from word anchors + fallbacks.
@@ -147,6 +158,7 @@ for (let i = 0; i < uniq.length - 1; i++) {
   const spec = CAMS[Math.min(i, CAMS.length - 1)];
   SHOTS.push({
     id: `shot_${i + 1}`,
+    name: `Shot ${i + 1}`,
     setIndex: setIndexForFrame(start),
     start,
     end,
