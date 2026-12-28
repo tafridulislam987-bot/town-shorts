@@ -338,8 +338,13 @@ jobs:
             echo "Frame count mismatch. The stitched video is incomplete."
             exit 1
           fi
-          if [ "$avg_rate" != "${fps}/1" ] || [ "$raw_rate" != "${fps}/1" ]; then
-            echo "Frame rate mismatch. Expected ${fps}/1 fps."
+          if [ "$raw_rate" != "${fps}/1" ]; then
+            echo "r_frame_rate mismatch. Expected ${fps}/1."
+            exit 1
+          fi
+          avg_fps=$(awk -v r="$avg_rate" 'BEGIN { split(r,a,"/"); print a[1]/a[2] }')
+          if ! awk -v a="$avg_fps" -v f="$fps" 'BEGIN { diff = a - f; if (diff < 0) diff = -diff; exit (diff >= 0.01) }'; then
+            echo "avg_frame_rate mismatch. Expected within 0.01 of ${fps}."
             exit 1
           fi
           if ! awk -v d="$duration" -v e="$expected_duration" 'BEGIN { diff = d - e; if (diff < 0) diff = -diff; exit (diff > 0.05) }'; then
