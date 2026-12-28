@@ -64,8 +64,8 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
       <Baseboard position={[0, 0.07, -2.32]} length={5.1} />
       {/* window on the back wall + warm winter light */}
       <WindowPane position={[-1.55, 1.72, -2.32]} width={0.85} height={1.15} />
-      <Glow position={[-1.55, 1.72, -2.1]} size={[3.0, 3.0]} rgb="255,196,120" opacity={0.45} />
-      <LightShaft from={[-1.55, 2.2, -2.2]} to={[-0.4, 0.02, -0.2]} radius={0.85} color="#FFD9A0" opacity={0.16} />
+      <Glow position={[-1.55, 1.72, -2.1]} size={[3.0, 3.0]} rgb="255,196,120" opacity={0.26} />
+      <LightShaft from={[-1.55, 2.2, -2.2]} to={[-0.4, 0.02, -0.2]} radius={0.85} color="#FFD9A0" opacity={0.05} />
       <FramedArt position={[2.52, 1.74, -0.6]} rotationY={-Math.PI / 2} kind={0} />
       <FramedArt position={[2.52, 1.74, -1.9]} rotationY={-Math.PI / 2} kind={1} />
       <SwitchPlate position={[2.52, 1.28, 0.3]} rotationY={-Math.PI / 2} />
@@ -82,8 +82,8 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
         <sphereGeometry args={[0.075, 12, 10]} />
         <meshBasicMaterial color="#FFE2A8" toneMapped={false} />
       </mesh>
-      <Glow position={[0.1, 2.18, -0.5]} size={[2.2, 2.2]} rgb="255,196,120" opacity={0.7} />
-      <pointLight position={[0.1, 2.15, -0.4]} color="#FFC27A" intensity={16} distance={8} decay={2} />
+      <Glow position={[0.1, 2.18, -0.5]} size={[2.2, 2.2]} rgb="255,196,120" opacity={0.36} />
+      <pointLight position={[0.1, 2.15, -0.4]} color="#FFC27A" intensity={5.5} distance={6} decay={2} />
 
       {/* MR. VANCE: angry, sweeping. His left arm is parented inside the torso
           shoulder socket and the broom is parented to his right hand (Cast.tsx). */}
@@ -99,11 +99,11 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
       <ContactShadow position={[-0.35, 0.006, -0.9]} size={[1.2, 1.2]} opacity={0.5} />
       <Drift frame={frame} center={[0.4, 0.7, -0.2]} area={[2.2, 0, 1.8]} yRange={[0.1, 1.8]} count={12} seed={23} fall={0.08} sway={0.3} size={0.04} color="#FFD9A0" opacity={0.45} additive />
 
-      {/* lighting: cool slate fill + warm practicals */}
-      <hemisphereLight color="#6A82C8" groundColor="#3A2E2A" intensity={0.7} />
-      <directionalLight position={[4, 8, 7]} color="#A8B8FF" intensity={1.5} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={24} />
-      <directionalLight position={[-5, 5, 3]} color="#FFD9A6" intensity={0.9} />
-      <pointLight position={[-1.0, 1.4, 1.6]} color="#FFC27A" intensity={6} distance={7} decay={2} />
+      {/* lighting: cool slate fill + soft warm practicals (kept low so the face reads) */}
+      <hemisphereLight color="#6A82C8" groundColor="#3A2E2A" intensity={0.52} />
+      <directionalLight position={[4, 8, 7]} color="#A8B8FF" intensity={0.9} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={24} />
+      <directionalLight position={[-5, 5, 3]} color="#FFD9A6" intensity={0.42} />
+      <pointLight position={[-1.0, 1.4, 1.6]} color="#FFC27A" intensity={2.6} distance={7} decay={2} />
     </group>
   );
 };
@@ -163,7 +163,7 @@ export const VanceYardBroom: React.FC<SceneProps> = ({ frame }) => {
         <sphereGeometry args={[70, 24, 14]} />
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
       </mesh>
-      <Glow position={[10, 12, -22]} size={[16, 16]} rgb="255,236,190" opacity={0.8} />
+      <Glow position={[10, 12, -22]} size={[16, 16]} rgb="255,236,190" opacity={0.45} />
       {/* splatted grass yard */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
         <planeGeometry args={[70, 70]} />
@@ -240,13 +240,13 @@ export const VanceYardBroom: React.FC<SceneProps> = ({ frame }) => {
       {/* drifting petals and leaves + soft sun haze */}
       <Drift frame={frame} center={[0, 0, 0]} area={[14, 0, 9]} yRange={[0.3, 5]} count={22} seed={27} fall={0.2} sway={1.1} size={0.11} color="#FFE0B0" opacity={0.85} />
       <Drift frame={frame} center={[-0.5, 0, -2.5]} area={[10, 0, 4]} yRange={[0.4, 4]} count={10} seed={37} fall={0.15} sway={0.8} size={0.1} color="#F2B45C" opacity={0.8} />
-      <LightShaft from={[9, 10, -12]} to={[0.5, 0.05, 0.5]} radius={2.6} color="#FFE9B8" opacity={0.1} />
+      <LightShaft from={[9, 10, -12]} to={[0.5, 0.05, 0.5]} radius={2.6} color="#FFE9B8" opacity={0.045} />
 
-      {/* bright golden morning lighting */}
-      <hemisphereLight color="#FFF4DC" groundColor="#5A7A38" intensity={1.1} />
-      <directionalLight position={[6, 10, 7]} color="#FFF0CC" intensity={2.8} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-camera-far={40} />
-      <directionalLight position={[-6, 6, -4]} color="#BFD8FF" intensity={0.7} />
-      <pointLight position={[1, 2, 2]} color="#FFE6B8" intensity={5} distance={9} decay={2} />
+      {/* golden morning lighting */}
+      <hemisphereLight color="#FFF4DC" groundColor="#5A7A38" intensity={0.74} />
+      <directionalLight position={[6, 10, 7]} color="#FFF0CC" intensity={1.75} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12} shadow-camera-far={40} />
+      <directionalLight position={[-6, 6, -4]} color="#BFD8FF" intensity={0.45} />
+      <pointLight position={[1, 2, 2]} color="#FFE6B8" intensity={2.4} distance={9} decay={2} />
     </group>
   );
 };
@@ -292,7 +292,7 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
         <sphereGeometry args={[0.64, 18, 12]} />
         <meshBasicMaterial color="#0E1834" toneMapped={false} />
       </mesh>
-      <Glow position={[2.9, 4.9, -14]} size={[8, 8]} rgb="170,196,255" opacity={0.6} />
+      <Glow position={[2.9, 4.9, -14]} size={[8, 8]} rgb="170,196,255" opacity={0.4} />
       {/* snowy yard + fence + branching snow-covered trees */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, -9.5]} receiveShadow>
         <planeGeometry args={[30, 18]} />
@@ -313,11 +313,11 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
       <BranchTree position={[5.0, 0.1, -10.4]} height={5.8} seed={17} color="#223248" depth={3} snow shadow={false} />
       {/* dark indented boot prints circling in the snow */}
       {snowPrints.map((s, i) => (
-        <BootPrint key={i} position={s.p} rotationY={s.rot} scale={1.35} color="#4E6684" emissive="#0A1424" emissiveIntensity={0.3} />
+        <BootPrint key={i} position={s.p} rotationY={s.rot} scale={1.35} side={i % 2 === 0 ? "L" : "R"} color="#4E6684" emissive="#0A1424" emissiveIntensity={0.3} />
       ))}
       {/* volumetric moonlight + falling snow */}
-      <LightShaft from={[2.6, 4.4, -14]} to={[-0.6, 0.12, -4.2]} radius={2.4} color="#9FBFFF" opacity={0.13} />
-      <LightShaft from={[0.3, 2.4, 0.3]} to={[-0.5, 0.15, -4.4]} radius={1.0} color="#9FBFFF" opacity={0.14} />
+      <LightShaft from={[2.6, 4.4, -14]} to={[-0.6, 0.12, -4.2]} radius={2.4} color="#9FBFFF" opacity={0.04} />
+      <LightShaft from={[0.3, 2.4, 0.3]} to={[-0.5, 0.15, -4.4]} radius={1.0} color="#9FBFFF" opacity={0.045} />
       <Drift frame={frame} center={[0, 0, -6.5]} area={[11, 0, 8]} yRange={[0.2, 5.0]} count={70} seed={43} fall={1.0} sway={0.4} size={0.055} color="#FFFFFF" opacity={0.92} shape="sphere" />
 
       {/* interior wall around the window opening (x +-0.5, y 0.95..2.1) */}
@@ -399,10 +399,10 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
         <meshStandardMaterial color="#3E7048" roughness={0.9} />
       </mesh>
       {/* interior warm practical (keeps blacks lifted) + cool moon key */}
-      <hemisphereLight color="#3E5290" groundColor="#0E162C" intensity={0.55} />
-      <directionalLight position={[3, 5, -12]} color="#9FBFFF" intensity={1.6} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-camera-far={34} />
-      <pointLight position={[-1.3, 1.5, 1.6]} color="#FFB45C" intensity={6} distance={6} decay={2} />
-      <Glow position={[-1.7, 1.1, 0.3]} size={[1.6, 1.6]} rgb="255,180,95" opacity={0.35} />
+      <hemisphereLight color="#3E5290" groundColor="#0E162C" intensity={0.46} />
+      <directionalLight position={[3, 5, -12]} color="#9FBFFF" intensity={1.05} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-camera-far={34} />
+      <pointLight position={[-1.3, 1.5, 1.6]} color="#FFB45C" intensity={2.8} distance={6} decay={2} />
+      <Glow position={[-1.7, 1.1, 0.3]} size={[1.6, 1.6]} rgb="255,180,95" opacity={0.25} />
       {/* subtle drifting dust in the moon shaft */}
       <Drift frame={frame} center={[0, 0, 1.0]} area={[2.6, 0, 2.0]} yRange={[0.2, 2.2]} count={10} seed={53} fall={0.05} sway={0.25} size={0.03} color={moonT > 0 ? "#BFD4FF" : "#BFD4FF"} opacity={0.5} additive />
     </group>
@@ -514,10 +514,10 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <planeGeometry args={[0.95, 1.1]} />
         <meshBasicMaterial color="#0C1838" toneMapped={false} />
       </mesh>
-      <Glow position={[-1.2, 2.0, -2.64]} size={[1.2, 1.2]} rgb="150,180,255" opacity={0.65} />
+      <Glow position={[-1.2, 2.0, -2.64]} size={[1.2, 1.2]} rgb="150,180,255" opacity={0.3} />
       <mesh position={[-1.22, 2.02, -2.66]}>
         <sphereGeometry args={[0.11, 14, 10]} />
-        <meshBasicMaterial color="#EEF2FF" toneMapped={false} />
+        <meshBasicMaterial color="#C6D6FF" toneMapped={false} />
       </mesh>
       {[-1.92, -1.45, -0.98].map((x) => (
         <mesh key={x} position={[x, 1.72, -2.53]}>
@@ -636,10 +636,10 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       </mesh>
       <mesh position={[1.72, 1.0, -2.26]} castShadow>
         <cylinderGeometry args={[0.15, 0.21, 0.24, 18, 1, true]} />
-        <meshStandardMaterial color="#FFE2B0" emissive="#FFB45C" emissiveIntensity={2.0} side={THREE.DoubleSide} roughness={0.7} toneMapped={false} />
+        <meshStandardMaterial color="#FFE2B0" emissive="#FFB45C" emissiveIntensity={1.05} side={THREE.DoubleSide} roughness={0.7} toneMapped={false} />
       </mesh>
-      <Glow position={[1.72, 1.0, -2.24]} size={[1.7, 1.7]} rgb="255,190,110" opacity={0.6} />
-      <pointLight position={[1.72, 1.02, -2.2]} color="#FFB45C" intensity={12} distance={6.5} decay={2} />
+      <Glow position={[1.72, 1.0, -2.24]} size={[1.7, 1.7]} rgb="255,190,110" opacity={0.32} />
+      <pointLight position={[1.72, 1.02, -2.2]} color="#FFB45C" intensity={4.2} distance={6.5} decay={2} />
       <ContactShadow position={[1.72, 0.006, -2.26]} size={[1.0, 1.0]} opacity={0.5} />
 
       {/* doorway on the right wall + hallway beyond */}
@@ -652,12 +652,12 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <planeGeometry args={[2.0, 2.4]} />
         <meshStandardMaterial color="#1E2946" roughness={0.86} />
       </mesh>
-      <Glow position={[3.0, 0.7, -0.9]} size={[2.2, 1.8]} rgb="150,180,255" opacity={0.45} rotation={[-Math.PI / 2, 0, 0]} />
-      <pointLight position={[2.95, 1.2, -0.9]} color="#8FA8E8" intensity={closedDoor ? 5 : 11} distance={7} decay={2} />
+      <Glow position={[3.0, 0.7, -0.9]} size={[2.2, 1.8]} rgb="150,180,255" opacity={0.3} rotation={[-Math.PI / 2, 0, 0]} />
+      <pointLight position={[2.95, 1.2, -0.9]} color="#8FA8E8" intensity={closedDoor ? 2.2 : 4.5} distance={7} decay={2} />
       {/* warm light spilling under the closed door + silhouette prints sliding past */}
       {closedDoor && (
         <>
-          <Glow position={[1.95, 0.016, -0.9]} size={[1.3, 1.25]} rgb="255,186,105" opacity={0.45} rotation={[-Math.PI / 2, 0, 0]} />
+          <Glow position={[1.95, 0.016, -0.9]} size={[1.3, 1.25]} rgb="255,186,105" opacity={0.3} rotation={[-Math.PI / 2, 0, 0]} />
           <mesh position={[2.265, 0.045, -0.9]} rotation={[0, -Math.PI / 2, 0]}>
             <planeGeometry args={[0.92, 0.05]} />
             <meshBasicMaterial color="#FFD08A" toneMapped={false} />
@@ -673,18 +673,18 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       {/* door creak: warm hallway light floods across the carpet */}
       {beat === "door_creak" && (
         <>
-          <LightShaft from={[2.25, 1.35, -0.9]} to={[0.8, 0.03, -0.7]} radius={0.95} color="#FFC27A" opacity={0.24 * doorOpen} />
-          <Glow position={[1.45, 0.02, -0.8]} size={[2.6, 2.0]} rgb="255,190,110" opacity={0.5 * doorOpen} rotation={[-Math.PI / 2, 0, 0.3]} />
+          <LightShaft from={[2.25, 1.35, -0.9]} to={[0.8, 0.03, -0.7]} radius={0.95} color="#FFC27A" opacity={0.055 * doorOpen} />
+          <Glow position={[1.45, 0.02, -0.8]} size={[2.6, 2.0]} rgb="255,190,110" opacity={0.3 * doorOpen} rotation={[-Math.PI / 2, 0, 0.3]} />
         </>
       )}
 
       {/* indented dark work-boot prints on the carpet: heels by the bedframe (x 0.37), toes toward the doorway (+x) */}
       {showPrints && (
         <group>
-          <BootPrint position={[0.62 + printShift, 0.02, -1.15]} rotationY={Math.PI / 2 + 0.03} scale={1.34} color="#0E0B12" />
-          <BootPrint position={[0.62 + printShift, 0.02, -0.62]} rotationY={Math.PI / 2 - 0.04} scale={1.34} color="#0E0B12" opacity={beat === "dents_low" || beat === "dents_close" ? Math.min(1, 0.45 + progress * 0.7) : 1} />
+          <BootPrint position={[0.62 + printShift, 0.02, -1.15]} rotationY={Math.PI / 2 + 0.03} scale={1.34} side="R" color="#0E0B12" />
+          <BootPrint position={[0.62 + printShift, 0.02, -0.62]} rotationY={Math.PI / 2 - 0.04} scale={1.34} side="L" color="#0E0B12" opacity={beat === "dents_low" || beat === "dents_close" ? Math.min(1, 0.45 + progress * 0.7) : 1} />
           {beat === "topdown_1" && (
-            <BootPrint position={[1.82, 0.02, -0.95]} rotationY={Math.PI / 2 + 0.05} scale={1.2} color="#0E0B12" opacity={Math.min(1, progress * 1.4)} />
+            <BootPrint position={[1.82, 0.02, -0.95]} rotationY={Math.PI / 2 + 0.05} scale={1.2} side="R" color="#0E0B12" opacity={Math.min(1, progress * 1.4)} />
           )}
           <ContactShadow position={[0.62 + printShift, 0.018, -0.88]} size={[0.9, 1.4]} opacity={0.35} />
         </group>
@@ -703,11 +703,11 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       )}
 
       {/* lighting: cool moon key through window + warm lamp + cool rim on Jett */}
-      <hemisphereLight color="#7E98DC" groundColor="#3A2E3E" intensity={0.62} />
-      <directionalLight position={[-4, 4.5, -5]} color="#9FB6FF" intensity={1.7} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} shadow-camera-far={20} />
-      <directionalLight position={[2.4, 2.6, 1.6]} color="#C8D8FF" intensity={1.25} />
-      <pointLight position={[0.9, 1.8, 1.4]} color="#7F9AE0" intensity={5.5} distance={7} decay={2} />
-      <pointLight position={[-1.2, 1.7, -2.0]} color="#8FA8E8" intensity={4} distance={5} decay={2} />
+      <hemisphereLight color="#7E98DC" groundColor="#3A2E3E" intensity={0.48} />
+      <directionalLight position={[-4, 4.5, -5]} color="#9FB6FF" intensity={1.1} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} shadow-camera-far={20} />
+      <directionalLight position={[2.4, 2.6, 1.6]} color="#C8D8FF" intensity={0.7} />
+      <pointLight position={[0.9, 1.8, 1.4]} color="#7F9AE0" intensity={2.8} distance={7} decay={2} />
+      <pointLight position={[-1.2, 1.7, -2.0]} color="#8FA8E8" intensity={2.2} distance={5} decay={2} />
       <Drift frame={frame} center={[0.3, 0.9, -0.5]} area={[3.2, 0, 3.4]} yRange={[0.2, 2.2]} count={12} seed={63} fall={0.04} sway={isGust ? 0.6 : 0.2} size={0.035} color="#BFD4FF" opacity={0.45} additive />
     </group>
   );
@@ -800,14 +800,14 @@ export const Doorknob: React.FC<SceneProps> = ({ frame, progress }) => {
           <meshStandardMaterial color="#F2CC7A" metalness={0.95} roughness={0.14} />
         </mesh>
       </group>
-      <Glow position={[0.06, 1.06, 0.09]} size={[0.7, 0.7]} rgb="255,220,150" opacity={0.18 + 0.06 * Math.sin(t * 5)} />
+      <Glow position={[0.06, 1.06, 0.09]} size={[0.7, 0.7]} rgb="255,220,150" opacity={0.12 + 0.04 * Math.sin(t * 5)} />
       <ContactShadow position={[0.08, -0.02, 0.0]} size={[0.8, 0.9]} opacity={0.35} horizontal={false} />
 
       {/* lighting: warm key on brass + cool indigo rim */}
-      <hemisphereLight color="#5A72C0" groundColor="#2A2234" intensity={0.6} />
-      <pointLight position={[0.55, 1.55, 1.5]} color="#FFD9A6" intensity={12} distance={6} decay={2} />
-      <directionalLight position={[-2.2, 2.6, 1.2]} color="#8FB0FF" intensity={1.8} />
-      <directionalLight position={[1.8, 1.6, 0.6]} color="#FFC27A" intensity={1.3} />
+      <hemisphereLight color="#5A72C0" groundColor="#2A2234" intensity={0.5} />
+      <pointLight position={[0.55, 1.55, 1.5]} color="#FFD9A6" intensity={4.6} distance={6} decay={2} />
+      <directionalLight position={[-2.2, 2.6, 1.2]} color="#8FB0FF" intensity={1.05} />
+      <directionalLight position={[1.8, 1.6, 0.6]} color="#FFC27A" intensity={0.65} />
     </group>
   );
 };
@@ -878,7 +878,7 @@ export const PorchMorning: React.FC<SceneProps> = ({ frame, shot }) => {
         <sphereGeometry args={[80, 24, 14]} />
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
       </mesh>
-      <Glow position={[14, 16, -34]} size={[22, 22]} rgb="255,236,190" opacity={0.85} />
+      <Glow position={[14, 16, -34]} size={[22, 22]} rgb="255,236,190" opacity={0.45} />
       <mesh position={[14, 16, -36]}>
         <sphereGeometry args={[2.0, 16, 12]} />
         <meshBasicMaterial color="#FFF6DC" toneMapped={false} />
@@ -1031,20 +1031,20 @@ export const PorchMorning: React.FC<SceneProps> = ({ frame, shot }) => {
       {/* JETT: grounded on the concrete porch, shoe soles flush at y = 0.06 */}
       <DressedCharacter def={JETT_DEF} position={[-0.2, 0.06, 0.85]} rotationY={0} frame={frame} expression={shot.expression} idle={0.5} />
       {/* ONE muddy sculpted boot print: heel toward the door, toe pointing OUT toward the street (+z) */}
-      <BootPrint position={[0.3, 0.067, 1.74]} rotationY={0.04} scale={1.32} color="#5A4630" opacity={0.55} />
-      <BootPrint position={[0.3, 0.069, 1.74]} rotationY={0.04} scale={1.18} color="#281A0E" emissive="#3A2410" emissiveIntensity={0.2} />
+      <BootPrint position={[0.3, 0.067, 1.74]} rotationY={0.04} scale={1.32} side="R" color="#5A4630" opacity={0.55} />
+      <BootPrint position={[0.3, 0.069, 1.74]} rotationY={0.04} scale={1.18} side="R" color="#281A0E" emissive="#3A2410" emissiveIntensity={0.2} />
       <ContactShadow position={[0.3, 0.066, 1.74]} size={[0.7, 0.95]} opacity={0.25} />
       {/* sun shafts + drifting petals */}
-      <LightShaft from={[8, 9, 4]} to={[-1.2, 0.06, 1.2]} radius={1.8} color="#FFE6B0" opacity={0.1} />
+      <LightShaft from={[8, 9, 4]} to={[-1.2, 0.06, 1.2]} radius={1.8} color="#FFE6B0" opacity={0.045} />
       <Drift frame={frame} center={[0, 0, 4]} area={[12, 0, 9]} yRange={[0.3, 5]} count={20} seed={97} fall={0.22} sway={1.2} size={0.11} color="#FFE2B8" opacity={0.85} />
       <Drift frame={frame} center={[-1, 0, 2]} area={[6, 0, 4]} yRange={[0.3, 2.4]} count={10} seed={99} fall={0.12} sway={0.6} size={0.075} color="#FFC0D0" opacity={0.8} />
 
-      {/* golden morning lighting */}
-      <hemisphereLight color="#FFF2DC" groundColor="#8A7A4A" intensity={1.05} />
-      <directionalLight position={sun} color="#FFE4B4" intensity={3.0} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-far={40} />
-      <directionalLight position={[-6, 6, -5]} color="#BFD8FF" intensity={0.8} />
-      <directionalLight position={[2, 4, -6]} color="#FFD9A0" intensity={1.2} />
-      <pointLight position={[0, 2.2, 0.5]} color="#FFE6B8" intensity={6} distance={9} decay={2} />
+      {/* golden morning lighting: rich, low key so siding, railing, concrete and jacket stay crisp */}
+      <hemisphereLight color="#FFF2DC" groundColor="#8A7A4A" intensity={0.72} />
+      <directionalLight position={sun} color="#FFE4B4" intensity={1.7} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-far={40} />
+      <directionalLight position={[-6, 6, -5]} color="#BFD8FF" intensity={0.45} />
+      <directionalLight position={[2, 4, -6]} color="#FFD9A0" intensity={0.55} />
+      <pointLight position={[0, 2.2, 0.5]} color="#FFE6B8" intensity={2.8} distance={9} decay={2} />
     </group>
   );
 };

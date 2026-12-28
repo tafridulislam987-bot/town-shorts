@@ -88,10 +88,10 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "hall_side", scene: "hallway_intro", beat: "hall_side", name: "Hall side angle to framed door", framing: "MS", line: 2, at: 0.5, from: [0.95, 1.1, -0.4], to: [0.8, 1.02, -1.0], look: [-0.2, 0.62, -3.4], fov: 40, expression: "neutral" },
 
   // ---------------- Line 3: Opening the fridge. Checking the porch light. Walking down the hall to bed.
-  { id: "kitchen_swing", scene: "kitchen_fridge", beat: "kitchen_swing", name: "Fridge door swings open, warm spill", framing: "MS", line: 3, at: 0, from: [1.85, 1.35, 3.0], to: [1.4, 1.25, 2.35], look: [-0.45, 1.0, -1.25], fov: 40, expression: "neutral" },
-  { id: "kitchen_spill_prints", scene: "kitchen_fridge", beat: "kitchen_prints", name: "Two sculpted boot prints in fridge spill", framing: "DETAIL", line: 3, at: 0.25, from: [0.55, 0.9, 0.95], to: [0.35, 0.75, 0.4], look: [-0.35, 0.22, -0.85], fov: 24, expression: "neutral" },
+  { id: "kitchen_swing", scene: "kitchen_fridge", beat: "kitchen_swing", name: "Fridge door swings open, warm spill", framing: "WS", line: 3, at: 0, from: [2.5, 1.95, 3.95], to: [1.95, 1.72, 3.2], look: [0.4, 0.88, -1.45], fov: 56, expression: "neutral" },
+  { id: "kitchen_spill_prints", scene: "kitchen_fridge", beat: "kitchen_prints", name: "Open fridge, counter and two boot prints in spill", framing: "MS", line: 3, at: 0.25, from: [1.95, 1.38, 2.7], to: [1.6, 1.22, 2.05], look: [-0.4, 0.62, -1.6], fov: 42, expression: "neutral" },
   { id: "porch_light_on", scene: "porch_night", beat: "porch_on", name: "Bracketed lantern clicks on over porch and street", framing: "WS", line: 3, at: 0.5, from: [2.5, 1.65, 6.2], to: [1.95, 1.5, 5.4], look: [0.15, 1.15, -1.8], fov: 40, expression: "neutral" },
-  { id: "resident_hall", scene: "hallway_resident", beat: "resident_pressed", name: "Nervous resident pressed to hallway wall", framing: "MS", line: 3, at: 0.75, from: [0.85, 1.32, 1.75], to: [0.6, 1.22, 1.05], look: [-0.8, 1.12, -1.2], fov: 40, expression: "worried", headY: 1.48 },
+  { id: "resident_hall", scene: "hallway_resident", beat: "resident_pressed", name: "Nervous resident pressed to hallway wall", framing: "MS", line: 3, at: 0.75, from: [0.95, 1.36, 1.8], to: [0.7, 1.24, 1.1], look: [-0.55, 1.14, -1.25], fov: 40, expression: "worried", headY: 1.48 },
 
   // ---------------- Line 4: rule is simple... seventh night fade away
   { id: "resident_prints_fade", scene: "hallway_resident", beat: "resident_door", name: "Prints fade through open doorway", framing: "WS", line: 4, at: 0, from: [0.65, 1.25, 0.7], to: [0.5, 1.12, 0.1], look: [0.0, 0.8, -4.4], fov: 40, expression: "worried", headY: 1.48 },
@@ -100,7 +100,7 @@ const SHOT_SPECS: ShotSpec[] = [
   // ---------------- Line 5: Last winter, Mr. Vance got angry on Day Three...
   { id: "vance_sweeping", scene: "vance_room", beat: "vance_sweep", name: "Vance angry, sweeping prints", framing: "MS", line: 5, at: 0, from: [0.65, 1.32, 1.95], to: [0.45, 1.22, 1.35], look: [0.0, 1.06, -0.9], fov: 40, expression: "angry", headY: 1.54 },
   { id: "vance_side_sweep", scene: "vance_room", beat: "vance_side", name: "Vance side profile broom swing", framing: "MS", line: 5, at: 0.34, from: [2.2, 1.25, 0.75], to: [1.9, 1.15, 0.45], look: [0.0, 1.15, -0.85], fov: 40, expression: "angry", headY: 1.54 },
-  { id: "vance_angry_cu", scene: "vance_room", beat: "vance_cu", name: "Vance angry close-up, arm + broom attached", framing: "CU", line: 5, at: 0.68, from: [0.5, 1.56, 1.05], to: [0.35, 1.5, 0.6], look: [-0.35, 1.42, -0.9], fov: 30, expression: "angry", headY: 1.54 },
+  { id: "vance_angry_cu", scene: "vance_room", beat: "vance_cu", name: "Vance angry, attached arm and broom in hand", framing: "MS", line: 5, at: 0.68, from: [1.25, 1.52, 2.7], to: [0.95, 1.4, 2.1], look: [-0.12, 1.02, -0.85], fov: 36, expression: "angry", headY: 1.54 },
 
   // ---------------- Line 6: By morning, broom snapped in half in the yard... boots around window
   { id: "yard_snapped_broom", scene: "vance_yard_broom", beat: "yard_wide", name: "Morning yard with grounded snapped broom", framing: "WS", line: 6, at: 0, from: [2.8, 1.7, 4.6], to: [2.1, 1.5, 3.7], look: [0.1, 0.55, 0.1], fov: 40, expression: "neutral" },
@@ -110,7 +110,7 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "window_snow_prints", scene: "vance_window_snow", beat: "window_prints", name: "Circling boot prints in snow, falling flakes", framing: "DETAIL", line: 6, at: 0.7, from: [0.5, 1.5, 2.7], to: [0.4, 1.42, 2.3], look: [-0.05, 1.05, -3.0], fov: 28, expression: "neutral" },
 
   // ---------------- Line 7: My name is Jett. I'm eleven... grandpa passed away in his sleep.
-  { id: "bed_sad", scene: "bedroom", beat: "bed_sad", name: "Jett sad in bed holding framed photo", framing: "MS", line: 7, at: 0, from: [0.55, 1.3, 0.55], to: [0.4, 1.22, 0.1], look: [-0.75, 1.1, -1.7], fov: 38, expression: "sad", headY: 1.496 },
+  { id: "bed_sad", scene: "bedroom", beat: "bed_sad", name: "Jett sad in bed holding framed photo", framing: "MS", line: 7, at: 0, from: [1.05, 1.42, 1.1], to: [0.85, 1.32, 0.6], look: [-0.6, 1.1, -1.75], fov: 38, expression: "sad", headY: 1.496 },
   { id: "bed_sad_cu", scene: "bedroom", beat: "bed_sad_cu", name: "Jett sad close-up", framing: "CU", line: 7, at: 0.36, from: [0.15, 1.52, 0.15], to: [0.0, 1.47, -0.2], look: [-0.75, 1.4, -1.55], fov: 30, expression: "sad", headY: 1.496 },
   { id: "photo_detail", scene: "bedroom", beat: "photo", name: "Framed photo of Jett and Grandpa", framing: "DETAIL", line: 7, at: 0.68, from: [-0.28, 1.16, 0.4], to: [-0.33, 1.13, 0.25], look: [-0.75, 1.1, -1.3], fov: 20, expression: "sad" },
 

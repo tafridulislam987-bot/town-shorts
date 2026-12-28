@@ -104,14 +104,41 @@ export const Glow: React.FC<{
   );
 };
 
-// Soft additive volumetric beam from an apex (`from`) out to `to`.
+// Feathered vertical gradient for light shafts: bright at the apex, fading softly
+// to zero at the bottom so beams never read as hard-edged cones.
+let beamTex: THREE.CanvasTexture | null = null;
+const getBeamTexture = (): THREE.CanvasTexture => {
+  if (beamTex) return beamTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, 64, 256);
+  // canvas top = cone apex (v = 1), canvas bottom = cone mouth (v = 0)
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, "rgba(255,255,255,0.0)");
+  g.addColorStop(0.07, "rgba(255,255,255,0.62)");
+  g.addColorStop(0.32, "rgba(255,255,255,0.3)");
+  g.addColorStop(0.7, "rgba(255,255,255,0.09)");
+  g.addColorStop(1.0, "rgba(255,255,255,0.0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  beamTex = tex;
+  return tex;
+};
+
+// Soft additive volumetric beam from an apex (`from`) out to `to`. The cone uses a
+// feathered gradient map and stays very faint (keep opacity within 0.03-0.07).
 export const LightShaft: React.FC<{
   from: V3;
   to: V3;
   radius: number;
   color?: string;
   opacity?: number;
-}> = ({ from, to, radius, color = "#FFD9A0", opacity = 0.14 }) => {
+}> = ({ from, to, radius, color = "#FFD9A0", opacity = 0.05 }) => {
+  const tex = useMemo(() => getBeamTexture(), []);
   const { mid, quat, len } = useMemo(() => {
     const f = new THREE.Vector3(...from);
     const t = new THREE.Vector3(...to);
@@ -122,11 +149,12 @@ export const LightShaft: React.FC<{
   }, [from, to]);
   return (
     <mesh position={mid} quaternion={quat}>
-      <coneGeometry args={[radius, len, 18, 1, true]} />
+      <coneGeometry args={[radius, len, 20, 1, true]} />
       <meshBasicMaterial
+        map={tex}
         color={color}
         transparent
-        opacity={opacity}
+        opacity={Math.min(0.07, opacity)}
         depthWrite={false}
         side={THREE.DoubleSide}
         blending={THREE.AdditiveBlending}
@@ -137,8 +165,47 @@ export const LightShaft: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
-// Footprints (toe at +Z in local space)
+// Footprints (toe at +Z in local space, flat silhouettes lying on the floor)
 // ---------------------------------------------------------------------------
+const bootHeelShape = (): THREE.Shape => {
+  // squared-rounded heel block, z -0.36 .. -0.145
+  const s = new THREE.Shape();
+  s.moveTo(-0.085, -0.335);
+  s.quadraticCurveTo(0, -0.362, 0.085, -0.335);
+  s.quadraticCurveTo(0.108, -0.32, 0.108, -0.25);
+  s.lineTo(0.104, -0.168);
+  s.quadraticCurveTo(0.09, -0.142, 0.056, -0.142);
+  s.lineTo(-0.056, -0.142);
+  s.quadraticCurveTo(-0.09, -0.142, -0.104, -0.168);
+  s.lineTo(-0.108, -0.25);
+  s.quadraticCurveTo(-0.108, -0.32, -0.085, -0.335);
+  return s;
+};
+const bootForeShape = (): THREE.Shape => {
+  // separated forefoot: narrow waist at the arch gap, wider rounded toe sole
+  const s = new THREE.Shape();
+  s.moveTo(-0.07, -0.025);
+  s.quadraticCurveTo(-0.05, 0.05, -0.105, 0.12);
+  s.quadraticCurveTo(-0.16, 0.22, -0.115, 0.31);
+  s.quadraticCurveTo(0.0, 0.368, 0.115, 0.31);
+  s.quadraticCurveTo(0.157, 0.22, 0.115, 0.12);
+  s.quadraticCurveTo(0.07, 0.03, 0.08, -0.025);
+  s.quadraticCurveTo(0.01, -0.052, -0.07, -0.025);
+  return s;
+};
+let bootGeoCache: { heel: THREE.ShapeGeometry; fore: THREE.ShapeGeometry } | null = null;
+const getBootGeos = () => {
+  if (bootGeoCache) return bootGeoCache;
+  const heel = new THREE.ShapeGeometry(bootHeelShape(), 16);
+  heel.rotateX(Math.PI / 2);
+  const fore = new THREE.ShapeGeometry(bootForeShape(), 20);
+  fore.rotateX(Math.PI / 2);
+  bootGeoCache = { heel, fore };
+  return bootGeoCache;
+};
+
+// Work-boot print: separate heel block + empty arch gap + wider forefoot with
+// faint tread lines. `side` mirrors the print for left/right footfalls.
 export const BootPrint: React.FC<{
   position: V3;
   rotationY?: number;
@@ -148,52 +215,78 @@ export const BootPrint: React.FC<{
   emissiveIntensity?: number;
   glow?: boolean;
   opacity?: number;
-}> = ({ position, rotationY = 0, scale = 1, color = "#231409", emissive = "#000000", emissiveIntensity = 0, glow = false, opacity = 1 }) => {
+  side?: "L" | "R";
+}> = ({ position, rotationY = 0, scale = 1, color = "#231409", emissive = "#000000", emissiveIntensity = 0, glow = false, opacity = 1, side = "R" }) => {
   const halo = useMemo(() => makeRadialAlphaTexture("255,170,80", 0.9), []);
+  const geos = useMemo(() => getBootGeos(), []);
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color,
-        roughness: 0.92,
+        roughness: 0.9,
         metalness: 0,
         emissive,
         emissiveIntensity,
         transparent: opacity < 1,
         opacity,
+        side: THREE.DoubleSide,
+        depthWrite: opacity >= 1,
       }),
     [color, emissive, emissiveIntensity, opacity],
   );
+  const mir = side === "L" ? -1 : 1;
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={[scale * mir, scale, scale]}>
       {glow && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0.02]}>
-          <planeGeometry args={[0.95, 1.25]} />
-          <meshBasicMaterial map={halo} transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0.0]}>
+          <planeGeometry args={[0.8, 1.15]} />
+          <meshBasicMaterial map={halo} transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
         </mesh>
       )}
-      {/* heel, waist, ball, toe cap, tread bars */}
-      <mesh material={mat} position={[0, 0.006, -0.26]} scale={[0.115, 0.02, 0.1]}>
-        <sphereGeometry args={[1, 14, 8]} />
-      </mesh>
-      <mesh material={mat} position={[0, 0.006, -0.07]} scale={[0.085, 0.018, 0.13]}>
-        <sphereGeometry args={[1, 14, 8]} />
-      </mesh>
-      <mesh material={mat} position={[-0.015, 0.007, 0.1]} scale={[0.14, 0.022, 0.13]}>
-        <sphereGeometry args={[1, 14, 8]} />
-      </mesh>
-      <mesh material={mat} position={[0, 0.008, 0.24]} scale={[0.125, 0.024, 0.1]}>
-        <sphereGeometry args={[1, 14, 8]} />
-      </mesh>
-      {[-0.3, -0.2, 0.04, 0.16].map((z) => (
-        <mesh key={z} material={mat} position={[0, 0.012, z]}>
-          <boxGeometry args={[0.19, 0.012, 0.035]} />
+      {/* heel block and forefoot silhouette (flat, 2 mm above the surface) */}
+      <mesh geometry={geos.heel} material={mat} position={[0, 0.002, 0]} />
+      <mesh geometry={geos.fore} material={mat} position={[0, 0.002, 0]} />
+      {/* faint tread lines on the heel and forefoot */}
+      {[-0.3, -0.22].map((z) => (
+        <mesh key={z} material={mat} position={[0, 0.004, z]}>
+          <boxGeometry args={[0.17, 0.003, 0.024]} />
+        </mesh>
+      ))}
+      {[0.04, 0.13, 0.22].map((z, i) => (
+        <mesh key={z} material={mat} position={[0, 0.004, z]}>
+          <boxGeometry args={[0.17 + i * 0.035, 0.003, 0.024]} />
         </mesh>
       ))}
     </group>
   );
 };
 
-// Sculpted glossy pale wet bare footprint: heel + arch + forefoot + 5 curved toes.
+// One cohesive curved wet bare foot: narrow rounded heel -> pinched inner arch ->
+// wider ball of the foot, with 5 graduated oval toes curving across the front
+// (big toe largest on the inner side).
+const bareFootShape = (): THREE.Shape => {
+  // drawn for a RIGHT foot: medial / big-toe side is -x, lateral side is +x
+  const s = new THREE.Shape();
+  s.moveTo(-0.085, -0.22); // heel, medial
+  s.quadraticCurveTo(-0.1, -0.29, -0.02, -0.3); // heel back, inner
+  s.quadraticCurveTo(0.055, -0.29, 0.062, -0.21); // heel back, outer
+  s.quadraticCurveTo(0.075, -0.1, 0.085, -0.02); // lateral midfoot
+  s.quadraticCurveTo(0.13, 0.06, 0.09, 0.13); // outer ball
+  s.quadraticCurveTo(0.0, 0.18, -0.085, 0.12); // front of the ball
+  s.quadraticCurveTo(-0.075, 0.04, -0.04, -0.04); // medial ball -> pinched arch
+  s.quadraticCurveTo(-0.03, -0.12, -0.065, -0.18); // arch back to the heel
+  s.closePath();
+  return s;
+};
+let bareFootGeoCache: THREE.ShapeGeometry | null = null;
+const getBareFootGeo = () => {
+  if (bareFootGeoCache) return bareFootGeoCache;
+  const g = new THREE.ShapeGeometry(bareFootShape(), 24);
+  g.rotateX(Math.PI / 2);
+  bareFootGeoCache = g;
+  return g;
+};
+
 export const BareFoot: React.FC<{
   position: V3;
   rotationY?: number;
@@ -201,6 +294,7 @@ export const BareFoot: React.FC<{
   opacity?: number;
   side?: "L" | "R";
 }> = ({ position, rotationY = 0, scale = 1, opacity = 0.82, side = "R" }) => {
+  const geo = useMemo(() => getBareFootGeo(), []);
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -210,39 +304,34 @@ export const BareFoot: React.FC<{
         transparent: opacity < 1,
         opacity,
         emissive: "#16364A",
-        emissiveIntensity: 0.55,
-        envMapIntensity: 1.8,
+        emissiveIntensity: 0.32,
+        envMapIntensity: 1.25,
+        side: THREE.DoubleSide,
+        depthWrite: false,
       }),
     [opacity],
   );
-  const mir = side === "L" ? -1 : 1;
-  const toes: Array<[number, number, number, number]> = [
-    [-0.088 * mir, 0.03, 0.185, 0.034],
-    [-0.045 * mir, 0.021, 0.172, 0.027],
-    [-0.008 * mir, 0.017, 0.176, 0.024],
-    [0.028 * mir, 0.014, 0.16, 0.021],
-    [0.06 * mir, 0.011, 0.165, 0.019],
+  // RIGHT-foot layout: [x, z, radius]; big toe (largest) on the medial (-x) side
+  const toes: Array<[number, number, number]> = [
+    [-0.108, 0.175, 0.036],
+    [-0.066, 0.2, 0.03],
+    [-0.026, 0.215, 0.025],
+    [0.014, 0.21, 0.022],
+    [0.05, 0.19, 0.018],
   ];
+  const mir = side === "L" ? -1 : 1;
   return (
-    <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      <mesh material={mat} position={[0.012 * mir, 0.008, -0.225]} scale={[0.082, 0.012, 0.1]}>
-        <sphereGeometry args={[1, 16, 10]} />
-      </mesh>
-      <mesh material={mat} position={[0.006 * mir, 0.006, -0.1]} scale={[0.06, 0.009, 0.115]}>
-        <sphereGeometry args={[1, 16, 10]} />
-      </mesh>
-      <mesh material={mat} position={[-0.012 * mir, 0.009, 0.05]} scale={[0.115, 0.014, 0.095]}>
-        <sphereGeometry args={[1, 18, 10]} />
-      </mesh>
-      {toes.map(([x, , z, sz], i) => (
-        <mesh key={i} material={mat} position={[x, 0.008, z]} scale={[sz, 0.011, sz * 1.25]}>
-          <sphereGeometry args={[1, 12, 8]} />
+    <group position={position} rotation={[0, rotationY, 0]} scale={[scale * mir, scale, scale]}>
+      <mesh geometry={geo} material={mat} position={[0, 0.003, 0]} />
+      {toes.map(([x, z, r], i) => (
+        <mesh key={i} material={mat} position={[x, 0.004, z]} scale={[r, 0.008, r * 1.3]}>
+          <sphereGeometry args={[1, 14, 8]} />
         </mesh>
       ))}
       {/* wet specular glint */}
-      <mesh position={[-0.03 * mir, 0.022, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.035, 12]} />
-        <meshBasicMaterial color="#F2FBFF" transparent opacity={0.55} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+      <mesh position={[-0.02, 0.016, 0.06]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.03, 12]} />
+        <meshBasicMaterial color="#F2FBFF" transparent opacity={0.45} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
     </group>
   );
@@ -396,7 +485,7 @@ export const WindowPane: React.FC<{
       <meshStandardMaterial
         color={lit ? warm : dark}
         emissive={lit ? warm : "#000000"}
-        emissiveIntensity={lit ? 1.6 : 0}
+        emissiveIntensity={lit ? 1.0 : 0}
         roughness={0.4}
         toneMapped={false}
       />
@@ -426,6 +515,6 @@ export const WindowPane: React.FC<{
       <boxGeometry args={[width, 0.025, 0.03]} />
       <meshStandardMaterial color="#EADFC6" roughness={0.7} />
     </mesh>
-    {lit && <Glow position={[0, 0, 0.06]} size={[width * 2.6, height * 2.2]} rgb="255,180,95" opacity={0.35} />}
+    {lit && <Glow position={[0, 0, 0.06]} size={[width * 2.6, height * 2.2]} rgb="255,180,95" opacity={0.22} />}
   </group>
 );

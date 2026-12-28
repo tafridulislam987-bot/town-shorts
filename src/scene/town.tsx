@@ -340,9 +340,9 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       {/* Lamp halos along the hero stretch of street */}
       {[[1.5, 2.3], [-7.5, 2.3], [-2.2, 6.9], [6.8, 6.9], [10.5, 2.3], [-11.2, 6.9]].map(([x, z], i) => (
         <React.Fragment key={i}>
-          <Glow position={[x, 3.42, z]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.8} />
-          <LightShaft from={[x, 3.35, z]} to={[x, 0.05, z]} radius={1.5} color="#FFC27A" opacity={0.16} />
-          <pointLight position={[x, 3.3, z]} color="#FFC27A" intensity={9} distance={9} decay={2} />
+          <Glow position={[x, 3.42, z]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.5} />
+          <LightShaft from={[x, 3.35, z]} to={[x, 0.05, z]} radius={1.5} color="#FFC27A" opacity={0.05} />
+          <pointLight position={[x, 3.3, z]} color="#FFC27A" intensity={5} distance={9} decay={2} />
         </React.Fragment>
       ))}
 
@@ -395,9 +395,9 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         <boxGeometry args={[0.17, 0.24, 0.17]} />
         <meshBasicMaterial color="#FFE2A8" toneMapped={false} />
       </mesh>
-      <Glow position={[-0.05, 2.05, -2.2]} size={[2.6, 2.6]} rgb="255,190,110" opacity={0.8} />
-      <pointLight position={[-0.05, 2.05, -2.1]} color="#FFC27A" intensity={10} distance={8} decay={2} />
-      <LightShaft from={[-0.05, 2.02, -2.3]} to={[0.0, 0.22, -0.6]} radius={1.2} color="#FFC27A" opacity={0.2} />
+      <Glow position={[-0.05, 2.05, -2.2]} size={[2.6, 2.6]} rgb="255,190,110" opacity={0.5} />
+      <pointLight position={[-0.05, 2.05, -2.1]} color="#FFC27A" intensity={5} distance={8} decay={2} />
+      <LightShaft from={[-0.05, 2.02, -2.3]} to={[0.0, 0.22, -0.6]} radius={1.2} color="#FFC27A" opacity={0.055} />
 
       {/* Wet concrete path from the porch step to the street */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 3.5]} receiveShadow>
@@ -426,17 +426,18 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
             position={[x, isPorch ? 0.215 : 0.05, isPorch ? z - 0.4 : z]}
             rotationY={Math.PI + (i % 2 === 0 ? 0.06 : -0.08)}
             scale={1.18}
+            side={i % 2 === 0 ? "L" : "R"}
             color="#3A1E08"
             emissive="#FF9A3C"
-            emissiveIntensity={1.9}
+            emissiveIntensity={0.95}
             glow
           />
         );
       })}
       {printGlow > 0 && (
         <>
-          <Glow position={[0, 0.35, 3.4]} size={[9, 7]} rgb="255,160,70" opacity={0.35 * printGlow} rotation={[-Math.PI / 2, 0, 0]} />
-          <pointLight position={[0, 1.0, 3.2]} color="#FFB45C" intensity={14 * printGlow} distance={10} decay={2} />
+          <Glow position={[0, 0.35, 3.4]} size={[9, 7]} rgb="255,160,70" opacity={0.2 * printGlow} rotation={[-Math.PI / 2, 0, 0]} />
+          <pointLight position={[0, 1.0, 3.2]} color="#FFB45C" intensity={7 * printGlow} distance={10} decay={2} />
         </>
       )}
 
@@ -448,7 +449,7 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       <hemisphereLight color="#5A72C0" groundColor="#3A2E3A" intensity={0.75} />
       <directionalLight position={[24, 34, -40]} color="#9FB6FF" intensity={1.5} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} shadow-camera-far={110} />
       <directionalLight position={[-18, 12, 26]} color="#FFB878" intensity={0.55} />
-      <pointLight position={[0.5, 3.2, -1.6]} color="#FFC27A" intensity={12} distance={9} decay={2} />
+      <pointLight position={[0.5, 3.2, -1.6]} color="#FFC27A" intensity={6} distance={9} decay={2} />
     </group>
   );
 };

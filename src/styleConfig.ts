@@ -25,9 +25,9 @@ export const STYLE = {
     vignette: "#05070F",
   },
   cinematic: {
-    exposure: 1.15,
-    bloomThreshold: 0.72,
-    bloomIntensity: 0.5,
+    exposure: 0.95,
+    bloomThreshold: 0.9,
+    bloomIntensity: 0.34,
     bloomRadius: 0.7,
     bloomSmoothing: 0.28,
     bloomResolutionScale: 0.5,

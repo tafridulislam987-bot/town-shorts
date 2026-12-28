@@ -89,7 +89,7 @@ const EnvIBL: React.FC<{ set: LightCfg }> = ({ set }) => {
     const prevTex = scene.environment;
     const prevInt = scene.environmentIntensity;
     scene.environment = rt.texture;
-    scene.environmentIntensity = 0.5;
+    scene.environmentIntensity = 0.26;
     return () => {
       scene.environment = prevTex;
       scene.environmentIntensity = prevInt;
