@@ -11,6 +11,14 @@ on:
         description: "0.5 for fast preview, 1 for full 1080x1920"
         required: false
         default: "1"
+      run_id:
+        description: "Optional run ID of a completed Render Short run to stitch (skips render/voice)"
+        required: false
+        default: ""
+      stitch_only:
+        description: "Stitch a previous run's artifacts instead of re-rendering (set run_id too)"
+        required: false
+        default: "false"
   push:
     branches: [main]
     paths:
@@ -50,6 +58,7 @@ jobs:
         run: node scripts/render-plan.mjs
 
   voice:
+    if: ${{ !github.event.inputs.run_id }}
     name: Generate cloned voice
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -86,6 +95,7 @@ jobs:
           if-no-files-found: error
 
   models:
+    if: ${{ !github.event.inputs.run_id }}
     name: Prepare character models
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -154,6 +164,7 @@ jobs:
           if-no-files-found: error
 
   render:
+    if: ${{ !github.event.inputs.run_id }}
     name: Render chunk ${{ matrix.chunk.index }} (frames ${{ matrix.chunk.frames }})
     needs: [prepare, models, voice]
     runs-on: ubuntu-latest
@@ -228,21 +239,51 @@ jobs:
   stitch:
     name: Stitch chunks into final MP4
     needs: [prepare, render, voice]
+    if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Download all chunks
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download all chunks (current run)
+        if: ${{ !github.event.inputs.run_id }}
         uses: actions/download-artifact@v4
         with:
           pattern: chunk-*
           path: chunks
           merge-multiple: true
 
-      - name: Download voice artifacts
+      - name: Download all chunks (from run ${{ github.event.inputs.run_id }})
+        if: ${{ github.event.inputs.run_id }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download voice artifacts (current run)
+        if: ${{ !github.event.inputs.run_id }}
         uses: actions/download-artifact@v4
         with:
           name: voice
           path: voice
+
+      - name: Download voice artifacts (from run ${{ github.event.inputs.run_id }})
+        if: ${{ github.event.inputs.run_id }}
+        uses: actions/download-artifact@v4
+        with:
+          name: voice
+          path: voice
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install FFmpeg
         run: |
