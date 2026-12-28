@@ -25,6 +25,7 @@ export type CharacterPose = {
   rightArmRotX: number;
   rightArmRotZ: number;
   torsoRotX: number;
+  torsoRotY?: number;
   breatheOffset: number;
 };
 
@@ -46,6 +47,7 @@ export function applyPose(parts: Parts, pose: CharacterPose): void {
   }
   if (parts.torso) {
     parts.torso.rotation.x = pose.torsoRotX;
+    parts.torso.rotation.y = pose.torsoRotY ?? 0;
   }
   if (parts.armL) {
     parts.armL.rotation.x = pose.leftArmRotX;
@@ -159,6 +161,7 @@ type Parts = {
   legR: THREE.Object3D | null;
   heldBook: THREE.Object3D | null;
   heldPage: THREE.Object3D | null;
+  broom: THREE.Object3D | null;
 };
 
 export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
@@ -189,17 +192,10 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
   };
 
   setPartMap(prefix + "_Torso", makeTorsoTexture(def.key), clothOption);
-  if (def.key !== "noob") {
-    setPartMap(prefix + "_Arm_L", makeArmTexture(def.key), clothOption);
-    setPartMap(prefix + "_Arm_R", makeArmTexture(def.key), clothOption);
-  }
+  setPartMap(prefix + "_Arm_L", makeArmTexture(def.key), clothOption);
+  setPartMap(prefix + "_Arm_R", makeArmTexture(def.key), clothOption);
   setPartMap(prefix + "_Leg_L", makeLegTexture(def.key), clothOption);
-  if (def.key !== "noob") {
-    setPartMap(prefix + "_Leg_R", makeLegTexture(def.key), clothOption);
-  } else {
-    // Noob gets a separate map instance so texture transforms never fight.
-    setPartMap(prefix + "_Leg_R", makeLegTexture(def.key), clothOption);
-  }
+  setPartMap(prefix + "_Leg_R", makeLegTexture(def.key), clothOption);
 
   const head = root.getObjectByName(prefix + "_Head");
   if (head) {
@@ -251,6 +247,16 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     heldPage = rig.page;
   }
 
+  // Mr. Vance's broom: parented directly to the right-hand pivot, so it can
+  // never float beside him. It hangs from the hand down to the floor.
+  let broom: THREE.Object3D | null = null;
+  const armRnow = root.getObjectByName(prefix + "_Arm_R");
+  if (def.key === "wizard" && armRnow) {
+    broom = makeBroom();
+    broom.position.set(0.12, -1.3, 0.3);
+    armRnow.add(broom);
+  }
+
   return {
     head: head ?? null,
     torso: root.getObjectByName(prefix + "_Torso") ?? null,
@@ -260,7 +266,33 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     legR: root.getObjectByName(prefix + "_Leg_R") ?? null,
     heldBook,
     heldPage,
+    broom,
   };
+};
+
+// Broom built in model units (hand at the origin): handle up to shoulder height,
+// flared straw bristles that rest on the floor when the arm hangs at ~0.5 rad.
+const makeBroom = (): THREE.Group => {
+  const g = new THREE.Group();
+  g.name = "Wizard_Broom";
+  const wood = new THREE.MeshStandardMaterial({ color: "#7A4A2C", roughness: 0.78 });
+  const straw = new THREE.MeshStandardMaterial({ color: "#D8B25C", roughness: 0.92 });
+  const rope = new THREE.MeshStandardMaterial({ color: "#3A2A1A", roughness: 0.85 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.4, 8), wood);
+  handle.position.y = 0.28;
+  handle.castShadow = true;
+  g.add(handle);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), wood);
+  cap.position.y = 1.48;
+  g.add(cap);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.3, 10), rope);
+  collar.position.y = -1.5;
+  g.add(collar);
+  const bristles = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.54, 0.68, 12), straw);
+  bristles.position.y = -1.86;
+  bristles.castShadow = true;
+  g.add(bristles);
+  return g;
 };
 
 const RobloxActor: React.FC<{ def: ActorDef; gltf: { scene: THREE.Group }; frame: number }> = ({
@@ -346,16 +378,12 @@ const RobloxActor: React.FC<{ def: ActorDef; gltf: { scene: THREE.Group }; frame
     legL?.rotation.set(0.01 * Math.sin(t * 1.8), 0, 0);
     legR?.rotation.set(-0.01 * Math.sin(t * 1.8), 0, 0);
   } else {
-    const cheer = smoothstep(88, 98, frame);
-    root.position.set(def.position[0], def.position[1] + 0.018 * Math.sin(t * 2.4 + def.phase) + hop * 0.07, def.position[2]);
-    root.rotation.set(0, def.rotationY + Math.sin(t * 1.6) * 0.04, 0);
-
-    head?.rotation.set(-0.02, -0.15 + 0.08 * Math.sin(t * 1.9) - cheer * 0.12, 0.05 * Math.sin(t * 1.5));
-    torso?.rotation.set(0, Math.sin(t * 1.8) * 0.04, 0);
-    armR?.rotation.set(0, 0, 0.06 + cheer * (1.95 + 0.28 * Math.sin((t - 3) * 12)));
-    armL?.rotation.set(0, 0, -0.06 - cheer * 0.35);
-    legL?.rotation.set(0.012 * Math.sin(t * 2.3), 0, 0);
-    legR?.rotation.set(-0.012 * Math.sin(t * 2.3), 0, 0);
+    // Generic relaxed idle for any other cast key.
+    root.position.set(def.position[0], def.position[1] + 0.014 * Math.sin(t * 2.0 + def.phase), def.position[2]);
+    root.rotation.set(0, def.rotationY + Math.sin(t * 1.4) * 0.03, 0);
+    head?.rotation.set(-0.02, 0.08 * Math.sin(t * 1.6), 0);
+    armR?.rotation.set(-0.06, 0, 0.05);
+    armL?.rotation.set(-0.06, 0, -0.05);
   }
 
   return <primitive object={root} />;

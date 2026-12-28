@@ -399,10 +399,11 @@ jobs:
           if-no-files-found: error
 
   preview:
-    name: Render 8 preview stills
-    if: ${{ github.event.inputs.preview_stills == 'true' }}
+    name: Render 16 preview stills
+    needs: [voice, models]
+    if: ${{ always() && github.event.inputs.preview_stills == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -456,28 +457,27 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out /tmp/shots-check
-          npx tsc src/scene/shots.ts src/timings.generated.ts src/duration.generated.ts src/styleConfig.ts --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir /tmp/shots-check --noEmit false
+          npx tsc src/scene/shots.ts src/timings.generated.ts src/duration.generated.ts --module commonjs --target es2020 --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir /tmp/shots-check --noEmit false
           node - <<'JS'
           const fs = require('fs');
-          const { SHOTS, PREVIEW_SHOT_IDS, getShotAtFrame } = require('/tmp/shots-check/scene/shots.js');
-          const ordered = PREVIEW_SHOT_IDS.map((id) => {
-            const s = SHOTS.find((x) => x.id === id);
-            if (!s) throw new Error('missing preview shot ' + id);
-            const renderFrame = s.startFrame + Math.floor((s.endFrame - s.startFrame) * 0.5);
-            const actual = getShotAtFrame(renderFrame);
-            if (!actual || actual.scene !== s.scene) {
-              throw new Error('preview frame/scene mismatch for ' + id + ': expected ' + s.scene + ', got ' + (actual && actual.scene) + ' at frame ' + renderFrame);
+          const { PREVIEW_STILLS, getPreviewFrame, getShotAtFrame } = require('/tmp/shots-check/scene/shots.js');
+          const frames = [];
+          const labels = [];
+          PREVIEW_STILLS.forEach((entry, i) => {
+            const { shot, frame } = getPreviewFrame(entry);
+            const actual = getShotAtFrame(frame);
+            if (!actual || actual.scene !== shot.scene || actual.id !== shot.id) {
+              throw new Error('preview frame/scene mismatch for ' + entry.shotId + ' at frame ' + frame);
             }
-            return s;
-          }).filter(Boolean);
-          const frames = ordered.map((s) => s.startFrame + Math.floor((s.endFrame - s.startFrame) * 0.5));
-          const labels = ordered.map((s) => `${s.index} ${s.scene} (${s.name})`);
+            frames.push(frame);
+            labels.push(`${i + 1}. ${shot.scene} - ${shot.name}`);
+          });
           fs.writeFileSync('out/still_frames.txt', frames.join(' '));
           fs.writeFileSync('out/still_labels.txt', labels.join('\n'));
-          console.log('still frames:', frames);
-          console.log('labels:', labels);
+          console.log('still frames:', frames.join(' '));
+          console.log('labels:', labels.join(' | '));
           JS
-      - name: Render 8 still frames
+      - name: Render 16 still frames
         run: |
           set -euo pipefail
           mkdir -p out/stills
@@ -499,7 +499,7 @@ jobs:
               raise SystemExit('no stills rendered')
           imgs = [Image.open(f) for f in files]
           w, h = imgs[0].size
-          cols, rows = 4, 3
+          cols, rows = 4, 4
           sheet = Image.new('RGB', (cols*w, rows*h), (0,0,0))
           font = None
           for candidate in ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
@@ -507,7 +507,7 @@ jobs:
               if os.path.exists(candidate):
                   try:
                       from PIL import ImageFont as _IF
-                      font = _IF.truetype(candidate, max(24, w//30))
+                      font = _IF.truetype(candidate, max(18, w//48))
                       break
                   except Exception:
                       pass

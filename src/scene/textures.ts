@@ -457,7 +457,7 @@ export const makeBannerTexture = (primary: string, secondary: string, accent: st
 // Face decals
 // ---------------------------------------------------------------------------
 
-export type FaceKind = "hero" | "mage" | "scholar" | "knight" | "wizard" | "noob";
+export type FaceKind = "hero" | "mage" | "scholar" | "knight" | "wizard";
 
 const INK = "#17110F";
 
@@ -507,7 +507,7 @@ const smile = (ctx: Ctx, y: number, halfWidth: number, depth: number, width = 17
   ctx.stroke();
 };
 
-export type FaceExpression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile" | "angry" | "scared" | "sad" | "eyes-closed";
+export type FaceExpression = "smile" | "worried" | "shocked" | "neutral" | "soft_smile" | "angry" | "scared" | "sad" | "dread" | "eyes-closed";
 
 export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "smile"): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(512, 512);
@@ -517,7 +517,7 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
 
   if (kind === "hero") {
     const shocked = expression === "shocked" || expression === "scared";
-    const worried = expression === "worried" || expression === "sad";
+    const worried = expression === "worried" || expression === "sad" || expression === "dread";
     const eyesClosed = expression === "eyes-closed";
     const angry = expression === "angry";
     const eyeRx = shocked ? 74 : 62;
@@ -737,7 +737,7 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
       smile(ctx, 376, 44, 34, 14);
     }
   } else {
-    // Classic happy noob.
+    // Warm default smile face.
     eye(ctx, 166, 232, 56, 68, 0, 3, 15, 14);
     eye(ctx, 346, 232, 56, 68, 0, 3, 15, 14);
     ctx.strokeStyle = INK;
@@ -755,7 +755,7 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
 // Clothing textures
 // ---------------------------------------------------------------------------
 
-export type CharacterKind = "hero" | "mage" | "scholar" | "knight" | "wizard" | "noob";
+export type CharacterKind = "hero" | "mage" | "scholar" | "knight" | "wizard";
 
 const plaid = (ctx: Ctx, width: number, height: number, base: string, dark: string, light: string): void => {
   ctx.fillStyle = base;
@@ -1047,7 +1047,7 @@ export const makeTorsoTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.fillStyle = "rgba(0,0,0,0.26)";
     ctx.fillRect(0, 486, 512, 26);
   } else {
-    // Classic noob torso.
+    // Generic blue tunic torso.
     verticalGradient(ctx, 512, "#3C7CC4", "#235A9F");
     ctx.fillStyle = "rgba(255,255,255,0.12)";
     ctx.fillRect(40, 0, 22, 512);

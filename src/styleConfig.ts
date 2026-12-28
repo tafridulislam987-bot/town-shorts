@@ -113,7 +113,7 @@ export const STYLE = {
       knightArmor: { roughness: 0.36, metalness: 0.5 },
       gold: { roughness: 0.27, metalness: 0.85 },
     },
-    glb: ["hero", "mage", "scholar", "knight", "wizard", "noob"],
+    glb: ["hero", "mage", "scholar", "knight", "wizard"],
   },
   cast: [
     {
@@ -165,16 +165,6 @@ export const STYLE = {
       rotationY: 0.3,
       scale: 0.88,
       phase: 4.2,
-    },
-    {
-      key: "noob",
-      prefix: "Noob",
-      file: "models/noob.glb",
-      face: "noob",
-      position: [1.0, 0.48, -4.15] as [number, number, number],
-      rotationY: -0.2,
-      scale: 0.95,
-      phase: 5.0,
     },
   ],
   camera: {

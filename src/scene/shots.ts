@@ -12,11 +12,13 @@ export type Expression =
   | "angry"
   | "scared"
   | "sad"
+  | "dread"
   | "eyes-closed";
 
-export type Framing = "CU" | "MS" | "WS" | "DETAIL";
+export type Framing = "CU" | "MS" | "WS" | "DETAIL" | "AERIAL";
 
 export type SceneId =
+  | "town_swoop"
   | "hallway_intro"
   | "kitchen_fridge"
   | "porch_night"
@@ -35,6 +37,7 @@ export type Shot = {
   index: number;
   name: string;
   scene: SceneId;
+  beat: string;
   framing: Framing;
   startFrame: number;
   endFrame: number;
@@ -45,167 +48,362 @@ export type Shot = {
   fov: number;
   shake: number;
   expression: Expression;
+  // Head-centre height of the main character in this shot (when one is on camera).
+  charHeadY?: number;
+  // Only the approved doorknob beat may sit closer than 1.5 units.
+  allowClose?: boolean;
 };
 
-type CamSpec = {
+type ShotSpec = {
+  id: string;
   scene: SceneId;
+  beat: string;
   name: string;
   framing: Framing;
+  // Voice line (0..32) this shot belongs to, and where the shot starts inside it (0..1).
+  line: number;
+  at: number;
   from: Vec3;
   to: Vec3;
-  lookFrom: Vec3;
-  lookTo: Vec3;
+  look: Vec3;
+  lookTo?: Vec3;
   fov: number;
-  shake: number;
+  shake?: number;
   expression: Expression;
+  headY?: number;
+  allowClose?: boolean;
 };
 
-// Base camera variants per scene (measured against each scene origin (0,0,0)).
-// lookAt.y targets head/chest height so no head is cropped.
-const BASE_CAMS: CamSpec[] = [
-  { scene: "hallway_intro", name: "Hallway intro establishing", framing: "WS", from: [0, 1.3, 7.0], to: [0, 1.2, 8.5], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -2.5], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "hallway_intro", name: "Hallway skimming floor", framing: "MS", from: [0, 1.2, 4.2], to: [0, 1.1, 3.0], lookFrom: [0, 1.1, -0.8], lookTo: [0, 1.1, -0.8], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "hallway_intro", name: "Hallway rug prints", framing: "MS", from: [0, 1.3, 5.0], to: [0, 1.2, 3.6], lookFrom: [0, 1.1, -3.5], lookTo: [0, 1.1, -4.5], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "hallway_intro", name: "Hallway intro close", framing: "MS", from: [0, 1.2, 4.0], to: [0, 1.1, 3.0], lookFrom: [0, 1.1, -2.0], lookTo: [0, 1.1, -2.0], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "kitchen_fridge", name: "Fridge swing", framing: "MS", from: [1.4, 1.4, 4.6], to: [0.9, 1.3, 3.6], lookFrom: [-0.2, 1.1, -1.2], lookTo: [-0.2, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "kitchen_fridge", name: "Fridge interior close", framing: "CU", from: [-0.3, 1.2, 2.6], to: [-0.3, 1.15, 2.4], lookFrom: [-0.3, 1.55, -1.6], lookTo: [-0.3, 1.55, -1.6], fov: 30, shake: 0, expression: "neutral" },
-  { scene: "porch_night", name: "Porch light", framing: "WS", from: [0, 1.8, 6.5], to: [0, 1.7, 8.0], lookFrom: [0, 1.2, -0.8], lookTo: [0, 1.2, -0.8], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "porch_night", name: "Porch window glow", framing: "MS", from: [1.2, 1.6, 4.8], to: [1.0, 1.5, 3.8], lookFrom: [0, 1.1, -1.0], lookTo: [0, 1.1, -1.0], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "hallway_resident", name: "Nervous resident", framing: "MS", from: [0.4, 1.4, 5.8], to: [0.2, 1.35, 5.0], lookFrom: [-0.2, 1.0, -1.6], lookTo: [-0.2, 1.0, -1.6], fov: 40, shake: 0, expression: "worried" },
-  { scene: "hallway_resident", name: "Resident pressed wall", framing: "MS", from: [0.4, 1.4, 5.8], to: [0.2, 1.35, 5.0], lookFrom: [-0.2, 1.0, -1.6], lookTo: [-0.2, 1.0, -1.6], fov: 40, shake: 0, expression: "worried" },
-  { scene: "vance_room", name: "Vance sweeping", framing: "MS", from: [0.2, 1.6, 7.2], to: [0.2, 1.5, 6.4], lookFrom: [0.1, 1.15, -0.3], lookTo: [0.1, 1.15, -0.3], fov: 40, shake: 0, expression: "angry" },
-  { scene: "vance_room", name: "Vance broom swing", framing: "MS", from: [0.4, 1.5, 7.2], to: [0.2, 1.45, 6.4], lookFrom: [0.1, 1.15, -0.3], lookTo: [0.1, 1.15, -0.3], fov: 40, shake: 0, expression: "angry" },
-  { scene: "vance_yard_broom", name: "Snapped broom morning", framing: "WS", from: [0, 2.0, 6.5], to: [0, 1.8, 8.0], lookFrom: [0, 1.1, 0], lookTo: [0, 1.1, 0], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "vance_yard_broom", name: "Yard snapped broom wide", framing: "WS", from: [0, 2.2, 7.5], to: [0, 2.0, 9.0], lookFrom: [0, 1.1, 0], lookTo: [0, 1.1, 0], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "vance_window_snow", name: "Snow window prints", framing: "MS", from: [0, 1.55, 3.6], to: [0, 1.45, 4.6], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "vance_window_snow", name: "Snow window wide", framing: "WS", from: [0, 1.8, 5.5], to: [0, 1.6, 7.0], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "neutral" },
-  { scene: "bedroom", name: "Jett sad with photo", framing: "MS", from: [-0.55, 1.8, 3.0], to: [-0.55, 1.7, 2.6], lookFrom: [-0.55, 1.15, -1.2], lookTo: [-0.55, 1.15, -1.2], fov: 40, shake: 0, expression: "worried" },
-  { scene: "bedroom", name: "Door floor gap", framing: "DETAIL", from: [1.35, 0.45, 2.2], to: [1.35, 0.4, 1.5], lookFrom: [1.35, 0.15, -2.5], lookTo: [1.35, 0.15, -2.5], fov: 30, shake: 0, expression: "neutral" },
-  { scene: "bedroom", name: "Jett under blanket smile", framing: "CU", from: [-0.55, 1.7, 2.8], to: [-0.55, 1.65, 2.4], lookFrom: [-0.55, 1.15, -1.2], lookTo: [-0.55, 1.15, -1.2], fov: 30, shake: 0, expression: "smile" },
-  { scene: "bedroom", name: "Door creaking open", framing: "MS", from: [0.6, 1.5, 4.0], to: [0.9, 1.45, 3.0], lookFrom: [1.35, 1.1, -1.5], lookTo: [1.35, 1.1, -1.5], fov: 40, shake: 0, expression: "worried" },
-  { scene: "bedroom", name: "Carpet boot dents", framing: "MS", from: [0.6, 1.3, 4.2], to: [0.6, 0.95, 3.0], lookFrom: [0.6, 1.1, -0.8], lookTo: [0.6, 1.1, -0.8], fov: 40, shake: 0, expression: "worried" },
-  { scene: "bedroom", name: "Jett shocked", framing: "CU", from: [-0.55, 1.6, 2.6], to: [-0.55, 1.55, 2.3], lookFrom: [-0.55, 1.15, -1.2], lookTo: [-0.55, 1.15, -1.2], fov: 30, shake: 0.15, expression: "shocked" },
-  { scene: "bedroom", name: "Top-down boot prints", framing: "DETAIL", from: [0.58, 3.6, -0.5], to: [0.58, 2.6, -0.5], lookFrom: [0.58, 0.02, -0.7], lookTo: [0.58, 0.02, -0.7], fov: 30, shake: 0, expression: "shocked" },
-  { scene: "bedroom", name: "Over shoulder gust", framing: "MS", from: [-0.85, 1.55, 2.4], to: [-0.7, 1.5, 1.8], lookFrom: [0.85, 1.1, -2.5], lookTo: [0.85, 1.1, -2.5], fov: 40, shake: 0, expression: "shocked" },
-  { scene: "bedroom", name: "Bedroom wide", framing: "WS", from: [0, 1.6, 7.0], to: [0, 1.5, 5.5], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "worried" },
-  { scene: "bedroom", name: "Jett close", framing: "CU", from: [-0.55, 1.6, 2.6], to: [-0.55, 1.55, 2.3], lookFrom: [-0.55, 1.15, -1.2], lookTo: [-0.55, 1.15, -1.2], fov: 30, shake: 0, expression: "worried" },
-  { scene: "doorknob", name: "Brass doorknob closeup", framing: "DETAIL", from: [0, 1.05, 1.45], to: [0, 1.02, 1.15], lookFrom: [0, 1.0, 0], lookTo: [0, 1.0, 0], fov: 30, shake: 0, expression: "worried" },
-  { scene: "hallway_wet", name: "Hallway wet bare prints", framing: "MS", from: [0, 1.15, 4.4], to: [0, 0.95, 3.2], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
-  { scene: "hallway_wet", name: "Threshold stomp dust ring", framing: "DETAIL", from: [0.25, 1.0, 3.4], to: [0.25, 0.9, 2.8], lookFrom: [0, 0.1, 0.0], lookTo: [0, 0.1, 0.0], fov: 30, shake: 0.6, expression: "shocked" },
-  { scene: "hallway_wet", name: "Retreat pullback", framing: "MS", from: [0, 1.15, 2.0], to: [0, 1.35, 4.0], lookFrom: [0, 1.1, -2.0], lookTo: [0, 1.1, -2.0], fov: 40, shake: 0.15, expression: "worried" },
-  { scene: "hallway_wet", name: "Wet hallway wide", framing: "WS", from: [0, 1.4, 7.0], to: [0, 1.3, 5.5], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
-  { scene: "hallway_wet", name: "Wet prints close", framing: "MS", from: [0, 1.0, 4.0], to: [0, 0.9, 3.0], lookFrom: [0, 1.1, -1.5], lookTo: [0, 1.1, -1.5], fov: 40, shake: 0, expression: "shocked" },
-  { scene: "hallway_morning", name: "Golden morning empty hallway", framing: "MS", from: [0, 1.25, 4.2], to: [0, 1.2, 3.2], lookFrom: [0, 1.1, -1.2], lookTo: [0, 1.1, -1.2], fov: 40, shake: 0, expression: "soft_smile" },
-  { scene: "hallway_morning", name: "Morning hallway wide", framing: "WS", from: [0, 1.4, 7.0], to: [0, 1.3, 5.5], lookFrom: [0, 1.1, -1.7], lookTo: [0, 1.1, -1.7], fov: 40, shake: 0, expression: "soft_smile" },
-  { scene: "porch_morning", name: "Porch concrete boot print", framing: "WS", from: [0, 1.65, 8.7], to: [0, 1.85, 9.7], lookFrom: [0, 1.05, 0.3], lookTo: [0, 1.05, 0.3], fov: 40, shake: 0, expression: "soft_smile" },
-  { scene: "porch_morning", name: "Porch morning wide", framing: "WS", from: [0, 2.0, 9.2], to: [0, 1.9, 7.7], lookFrom: [0, 1.05, 0.0], lookTo: [0, 1.05, 0.6], fov: 40, shake: 0, expression: "soft_smile" },
-  { scene: "porch_morning", name: "Jett grounded porch", framing: "MS", from: [0.8, 1.45, 4.4], to: [0.6, 1.4, 3.6], lookFrom: [0, 1.1, -0.4], lookTo: [0, 1.1, -0.4], fov: 40, shake: 0, expression: "soft_smile" },
+// One opening swoop shot + 67 unique cuts = 68 shots. Every camera tuple is used once.
+// `line` / `at` anchor each cut to the spoken narration in out/timings.json.
+const SHOT_SPECS: ShotSpec[] = [
+  // ---------------- Line 0: opening one-take aerial swoop -> glowing porch prints
+  { id: "swoop_town", scene: "town_swoop", beat: "swoop", name: "Opening aerial town swoop to glowing prints", framing: "AERIAL", line: 0, at: 0, from: [26, 30, 30], to: [1.1, 2.0, 4.9], look: [0, 3, -2], lookTo: [0.1, 0.35, 1.6], fov: 42, expression: "neutral" },
+
+  // ---------------- Line 1: You never see a ghost.
+  { id: "hall_wide", scene: "hallway_intro", beat: "hall_wide", name: "Night hallway wide, prints ahead", framing: "WS", line: 1, at: 0, from: [0, 1.35, 2.6], to: [0, 1.28, 1.7], look: [0, 1.05, -4.4], fov: 42, expression: "neutral" },
+
+  // ---------------- Line 2: hear them moving through the house, repeating every step
+  { id: "hall_prints_low", scene: "hallway_intro", beat: "hall_low", name: "Rug prints low tracking", framing: "MS", line: 2, at: 0, from: [0.05, 0.34, 0.9], to: [0.05, 0.3, 0.1], look: [0, 0.26, -3.6], fov: 40, expression: "neutral" },
+  { id: "hall_side", scene: "hallway_intro", beat: "hall_side", name: "Hall side angle to framed door", framing: "MS", line: 2, at: 0.5, from: [0.95, 1.1, -0.4], to: [0.8, 1.02, -1.0], look: [-0.2, 0.62, -3.4], fov: 40, expression: "neutral" },
+
+  // ---------------- Line 3: Opening the fridge. Checking the porch light. Walking down the hall to bed.
+  { id: "kitchen_swing", scene: "kitchen_fridge", beat: "kitchen_swing", name: "Fridge door swings open, warm spill", framing: "MS", line: 3, at: 0, from: [1.85, 1.35, 3.0], to: [1.4, 1.25, 2.35], look: [-0.45, 1.0, -1.25], fov: 40, expression: "neutral" },
+  { id: "kitchen_spill_prints", scene: "kitchen_fridge", beat: "kitchen_prints", name: "Two sculpted boot prints in fridge spill", framing: "DETAIL", line: 3, at: 0.25, from: [0.55, 0.9, 0.95], to: [0.35, 0.75, 0.4], look: [-0.35, 0.22, -0.85], fov: 24, expression: "neutral" },
+  { id: "porch_light_on", scene: "porch_night", beat: "porch_on", name: "Bracketed lantern clicks on over porch and street", framing: "WS", line: 3, at: 0.5, from: [2.5, 1.65, 6.2], to: [1.95, 1.5, 5.4], look: [0.15, 1.15, -1.8], fov: 40, expression: "neutral" },
+  { id: "resident_hall", scene: "hallway_resident", beat: "resident_pressed", name: "Nervous resident pressed to hallway wall", framing: "MS", line: 3, at: 0.75, from: [0.85, 1.32, 1.75], to: [0.6, 1.22, 1.05], look: [-0.8, 1.12, -1.2], fov: 40, expression: "worried", headY: 1.48 },
+
+  // ---------------- Line 4: rule is simple... seventh night fade away
+  { id: "resident_prints_fade", scene: "hallway_resident", beat: "resident_door", name: "Prints fade through open doorway", framing: "WS", line: 4, at: 0, from: [0.65, 1.25, 0.7], to: [0.5, 1.12, 0.1], look: [0.0, 0.8, -4.4], fov: 40, expression: "worried", headY: 1.48 },
+  { id: "resident_worried", scene: "hallway_resident", beat: "resident_cu", name: "Resident worried close-up", framing: "CU", line: 4, at: 0.5, from: [0.62, 1.5, 0.2], to: [0.45, 1.45, -0.15], look: [-0.92, 1.38, -1.15], fov: 28, expression: "worried", headY: 1.48 },
+
+  // ---------------- Line 5: Last winter, Mr. Vance got angry on Day Three...
+  { id: "vance_sweeping", scene: "vance_room", beat: "vance_sweep", name: "Vance angry, sweeping prints", framing: "MS", line: 5, at: 0, from: [0.65, 1.32, 1.95], to: [0.45, 1.22, 1.35], look: [0.0, 1.06, -0.9], fov: 40, expression: "angry", headY: 1.54 },
+  { id: "vance_side_sweep", scene: "vance_room", beat: "vance_side", name: "Vance side profile broom swing", framing: "MS", line: 5, at: 0.34, from: [2.2, 1.25, 0.75], to: [1.9, 1.15, 0.45], look: [0.0, 1.15, -0.85], fov: 40, expression: "angry", headY: 1.54 },
+  { id: "vance_angry_cu", scene: "vance_room", beat: "vance_cu", name: "Vance angry close-up, arm + broom attached", framing: "CU", line: 5, at: 0.68, from: [0.5, 1.56, 1.05], to: [0.35, 1.5, 0.6], look: [-0.35, 1.42, -0.9], fov: 30, expression: "angry", headY: 1.54 },
+
+  // ---------------- Line 6: By morning, broom snapped in half in the yard... boots around window
+  { id: "yard_snapped_broom", scene: "vance_yard_broom", beat: "yard_wide", name: "Morning yard with grounded snapped broom", framing: "WS", line: 6, at: 0, from: [2.8, 1.7, 4.6], to: [2.1, 1.5, 3.7], look: [0.1, 0.55, 0.1], fov: 40, expression: "neutral" },
+  { id: "yard_broom_close", scene: "vance_yard_broom", beat: "yard_close", name: "Snapped broom halves and flared straw", framing: "DETAIL", line: 6, at: 0.17, from: [-1.5, 0.55, 2.4], to: [-1.15, 0.42, 1.85], look: [0.3, 0.1, 0.5], fov: 36, expression: "neutral" },
+  { id: "yard_fence_tree", scene: "vance_yard_broom", beat: "yard_fence", name: "Splatted yard, fence and branching tree", framing: "MS", line: 6, at: 0.34, from: [3.4, 1.1, 2.3], to: [2.7, 0.95, 1.6], look: [-0.9, 0.8, -3.0], fov: 40, expression: "neutral" },
+  { id: "window_snow_wide", scene: "vance_window_snow", beat: "window_wide", name: "Night window, snow yard and branching trees", framing: "WS", line: 6, at: 0.5, from: [-0.55, 1.6, 2.95], to: [-0.3, 1.52, 2.55], look: [0, 1.45, -2.5], fov: 44, expression: "neutral" },
+  { id: "window_snow_prints", scene: "vance_window_snow", beat: "window_prints", name: "Circling boot prints in snow, falling flakes", framing: "DETAIL", line: 6, at: 0.7, from: [0.5, 1.5, 2.7], to: [0.4, 1.42, 2.3], look: [-0.05, 1.05, -3.0], fov: 28, expression: "neutral" },
+
+  // ---------------- Line 7: My name is Jett. I'm eleven... grandpa passed away in his sleep.
+  { id: "bed_sad", scene: "bedroom", beat: "bed_sad", name: "Jett sad in bed holding framed photo", framing: "MS", line: 7, at: 0, from: [0.55, 1.3, 0.55], to: [0.4, 1.22, 0.1], look: [-0.75, 1.1, -1.7], fov: 38, expression: "sad", headY: 1.496 },
+  { id: "bed_sad_cu", scene: "bedroom", beat: "bed_sad_cu", name: "Jett sad close-up", framing: "CU", line: 7, at: 0.36, from: [0.15, 1.52, 0.15], to: [0.0, 1.47, -0.2], look: [-0.75, 1.4, -1.55], fov: 30, expression: "sad", headY: 1.496 },
+  { id: "photo_detail", scene: "bedroom", beat: "photo", name: "Framed photo of Jett and Grandpa", framing: "DETAIL", line: 7, at: 0.68, from: [-0.28, 1.16, 0.4], to: [-0.33, 1.13, 0.25], look: [-0.75, 1.1, -1.3], fov: 20, expression: "sad" },
+
+  // ---------------- Line 8: For the first three nights, the house felt weirdly familiar.
+  { id: "door_gap", scene: "bedroom", beat: "door_gap", name: "Low angle behind closed door, prints pause outside", framing: "DETAIL", line: 8, at: 0, from: [0.5, 0.3, 0.75], to: [0.5, 0.26, 0.3], look: [2.2, 0.14, -0.9], fov: 36, expression: "worried" },
+  { id: "bed_familiar", scene: "bedroom", beat: "bed_familiar", name: "Jett tucked under raised blanket, soft smile", framing: "MS", line: 8, at: 0.5, from: [0.1, 1.32, 0.75], to: [-0.05, 1.26, 0.35], look: [-0.75, 1.12, -1.6], fov: 38, expression: "soft_smile", headY: 1.496 },
+
+  // ---------------- Line 9: At midnight... heavy thump... walk down hallway... pause outside my door
+  { id: "blanket_listen", scene: "bedroom", beat: "bed_listen", name: "Jett listening under blanket", framing: "MS", line: 9, at: 0, from: [0.2, 1.3, 0.5], to: [0.05, 1.24, 0.15], look: [-0.75, 1.16, -1.6], fov: 38, expression: "worried", headY: 1.496 },
+  { id: "door_walk", scene: "bedroom", beat: "door_pass", name: "Boot prints pass the doorway", framing: "MS", line: 9, at: 0.35, from: [0.15, 1.35, 0.9], to: [0.0, 1.28, 0.5], look: [1.65, 1.0, -1.0], fov: 40, expression: "worried" },
+  { id: "floor_pause", scene: "bedroom", beat: "door_pause", name: "Prints stall under the door crack", framing: "DETAIL", line: 9, at: 0.7, from: [0.1, 0.38, 1.5], to: [0.1, 0.32, 1.0], look: [2.25, 0.1, -0.9], fov: 30, expression: "worried" },
+
+  // ---------------- Line 10: I wasn't even scared. I just lay under my blanket and smiled in the dark.
+  { id: "bed_smile", scene: "bedroom", beat: "bed_smile", name: "Jett tucked under folded blanket, smiling", framing: "CU", line: 10, at: 0, from: [0.15, 1.52, 0.35], to: [0.0, 1.47, 0.0], look: [-0.75, 1.4, -1.55], fov: 30, expression: "smile", headY: 1.496 },
+  { id: "room_wide", scene: "bedroom", beat: "room_wide", name: "Bedroom wide, moonlit window", framing: "WS", line: 10, at: 0.5, from: [1.2, 1.95, 1.95], to: [0.8, 1.75, 1.3], look: [-0.6, 1.05, -1.5], fov: 40, expression: "soft_smile", headY: 1.496 },
+
+  // ---------------- Line 11: Then on Day Five, the footsteps didn't pause outside my door.
+  { id: "hall_peek", scene: "bedroom", beat: "door_pass_fast", name: "Prints keep walking past the door", framing: "MS", line: 11, at: 0, from: [1.5, 1.15, 0.5], to: [1.3, 1.02, 0.15], look: [2.0, 0.55, -1.2], fov: 40, expression: "worried" },
+  { id: "worried_cu", scene: "bedroom", beat: "bed_worried_cu", name: "Jett worried close-up", framing: "CU", line: 11, at: 0.5, from: [0.1, 1.52, 0.55], to: [-0.05, 1.47, 0.2], look: [-0.75, 1.4, -1.55], fov: 30, expression: "worried", headY: 1.496 },
+
+  // ---------------- Line 12: The brass knob turned slowly. The door creaked open.
+  { id: "doorknob_turn", scene: "doorknob", beat: "doorknob", name: "Framed brass doorknob turns", framing: "DETAIL", line: 12, at: 0, from: [0.45, 1.28, 1.95], to: [0.3, 1.2, 1.72], look: [0.02, 1.05, 0.0], fov: 50, expression: "worried", allowClose: true },
+  { id: "door_creak", scene: "bedroom", beat: "door_creak", name: "Bedroom door creaks open", framing: "MS", line: 12, at: 0.5, from: [0.2, 1.3, 1.5], to: [0.45, 1.22, 1.0], look: [2.0, 1.0, -1.0], fov: 40, expression: "worried" },
+
+  // ---------------- Line 13: deep indentations pressing across the carpet toward my bed
+  { id: "dents_low", scene: "bedroom", beat: "dents_low", name: "Low floor: dark boot dents press across carpet", framing: "MS", line: 13, at: 0, from: [1.35, 0.7, 1.3], to: [1.15, 0.6, 0.75], look: [0.62, 0.18, -0.8], fov: 38, expression: "worried" },
+  { id: "dents_close", scene: "bedroom", beat: "dents_close", name: "Indented work-boot print close", framing: "DETAIL", line: 13, at: 0.5, from: [1.0, 0.95, 1.0], to: [0.9, 0.8, 0.55], look: [0.62, 0.06, -0.85], fov: 28, expression: "scared" },
+
+  // ---------------- Line 14: My heart froze.
+  { id: "shocked_cu", scene: "bedroom", beat: "bed_shocked", name: "Jett shocked close-up", framing: "CU", line: 14, at: 0, from: [0.2, 1.58, 0.25], to: [0.05, 1.5, -0.1], look: [-0.75, 1.4, -1.55], fov: 30, expression: "shocked", headY: 1.496 },
+
+  // ---------------- Line 15: I pulled the blanket up to my chin and stared at the empty air beside my pillow.
+  { id: "blanket_cu", scene: "bedroom", beat: "blanket_up", name: "Jett pulls blanket to chin", framing: "CU", line: 15, at: 0, from: [0.2, 1.5, 0.35], to: [0.05, 1.46, 0.0], look: [-0.75, 1.38, -1.55], fov: 30, expression: "scared", headY: 1.496 },
+  { id: "bedside_air", scene: "bedroom", beat: "empty_air", name: "Staring at the empty air beside the pillow", framing: "MS", line: 15, at: 0.5, from: [0.75, 1.32, 0.45], to: [0.55, 1.24, 0.0], look: [-0.05, 1.22, -1.75], fov: 40, expression: "dread", headY: 1.496 },
+
+  // ---------------- Line 16: The footsteps stopped right next to my mattress, the floorboards groaning...
+  { id: "mattress_groan", scene: "bedroom", beat: "mattress_groan", name: "Prints beside the mattress, floorboards groaning", framing: "MS", line: 16, at: 0, from: [1.7, 1.15, 0.7], to: [1.4, 1.05, 0.15], look: [0.0, 1.05, -1.5], fov: 40, expression: "dread", headY: 1.496 },
+  { id: "boards_creak", scene: "bedroom", beat: "boards_creak", name: "Floorboards creak beside the boot prints", framing: "DETAIL", line: 16, at: 0.5, from: [0.2, 0.62, 1.45], to: [0.2, 0.52, 0.85], look: [0.62, 0.12, -0.85], fov: 32, expression: "dread" },
+
+  // ---------------- Line 17: Except the footprints weren't pointing at me.
+  { id: "topdown_prints", scene: "bedroom", beat: "topdown_1", name: "Top-down: boot prints beside bed", framing: "DETAIL", line: 17, at: 0, from: [0.85, 3.55, -0.45], to: [0.8, 3.1, -0.6], look: [0.72, 0.0, -0.9], fov: 44, expression: "shocked" },
+
+  // ---------------- Line 18: turned away, heels against my bedframe, toes facing toward the open doorway.
+  { id: "topdown_prints_2", scene: "bedroom", beat: "topdown_2", name: "Top-down: heels at bedframe, toes to doorway", framing: "DETAIL", line: 18, at: 0, from: [0.3, 3.3, -1.05], to: [0.45, 3.0, -0.9], look: [0.68, 0.0, -0.9], fov: 40, expression: "shocked" },
+  { id: "topdown_wide", scene: "bedroom", beat: "topdown_wide", name: "High 3/4: prints point at open doorway", framing: "MS", line: 18, at: 0.5, from: [1.05, 2.6, 0.65], to: [0.85, 2.3, 0.25], look: [0.6, 0.3, -1.0], fov: 38, expression: "shocked" },
+
+  // ---------------- Line 19: That's when I heard it.
+  { id: "listen_cu", scene: "bedroom", beat: "bed_listen_cu", name: "Jett listening, frozen close-up", framing: "CU", line: 19, at: 0, from: [0.15, 1.54, 0.5], to: [0.0, 1.48, 0.15], look: [-0.75, 1.4, -1.55], fov: 30, expression: "dread", headY: 1.496 },
+
+  // ---------------- Line 20: Squelch.
+  { id: "squelch_print", scene: "hallway_wet", beat: "wet_close", name: "Glossy wet bare print close-up", framing: "DETAIL", line: 20, at: 0, from: [0.8, 0.5, -1.0], to: [0.75, 0.42, -1.35], look: [-0.08, 0.06, -2.55], fov: 22, expression: "shocked" },
+
+  // ---------------- Line 21: Out in the dark hallway, a second pair... wet bare feet... toward my room
+  { id: "wet_hall_ms", scene: "hallway_wet", beat: "wet_hall", name: "Linen closet hallway, pale wet bare prints", framing: "MS", line: 21, at: 0, from: [0.55, 1.15, 1.4], to: [0.3, 1.05, 0.7], look: [-0.45, 0.95, -2.2], fov: 40, expression: "shocked" },
+  { id: "wet_prints_low", scene: "hallway_wet", beat: "wet_low", name: "Low track of glossy wet bare prints", framing: "MS", line: 21, at: 0.34, from: [0.25, 0.55, -0.5], to: [0.2, 0.45, -1.2], look: [-0.1, 0.2, -3.0], fov: 40, expression: "shocked" },
+  { id: "wet_doorway", scene: "hallway_wet", beat: "wet_door", name: "Wet prints creep toward bedroom doorway", framing: "MS", line: 21, at: 0.68, from: [-0.65, 1.0, -0.15], to: [-0.5, 0.9, -0.7], look: [0.75, 0.75, -3.5], fov: 40, expression: "scared" },
+
+  // ---------------- Line 22: Nobody else lived in our house.
+  { id: "wet_hall_empty", scene: "hallway_wet", beat: "wet_wide", name: "Empty dark hallway wide", framing: "WS", line: 22, at: 0, from: [0.0, 1.4, 2.5], to: [0.0, 1.3, 1.7], look: [0, 1.0, -3.6], fov: 42, expression: "worried" },
+
+  // ---------------- Line 23: My mom was asleep downstairs. And those bare footprints were already past the linen closet.
+  { id: "linen_closet", scene: "hallway_wet", beat: "linen", name: "Recessed linen closet, prints already past it", framing: "MS", line: 23, at: 0, from: [1.0, 1.3, 0.5], to: [0.85, 1.22, -0.1], look: [-1.15, 1.08, -1.9], fov: 42, expression: "shocked" },
+  { id: "stairs_down", scene: "hallway_wet", beat: "stairs", name: "Stairs and front door at hall end", framing: "MS", line: 23, at: 0.5, from: [0.85, 1.2, -2.2], to: [0.65, 1.25, -3.0], look: [-0.25, 0.1, -5.8], fov: 42, expression: "shocked" },
+
+  // ---------------- Line 24: The moment they reached my doorway, a cold gust of wind slammed through the room.
+  { id: "gust_ots", scene: "bedroom", beat: "gust_ots", name: "OTS past blanket as gust sweeps room", framing: "MS", line: 24, at: 0, from: [-0.15, 1.42, 0.35], to: [-0.15, 1.36, 0.05], look: [1.9, 1.05, -1.3], fov: 40, expression: "scared", headY: 1.496 },
+  { id: "gust_curtains", scene: "bedroom", beat: "gust_curtains", name: "Bedroom curtains blow sideways", framing: "MS", line: 24, at: 0.5, from: [0.9, 1.25, 0.5], to: [0.6, 1.2, 0.15], look: [-1.4, 1.45, -2.55], fov: 40, expression: "scared" },
+
+  // ---------------- Line 25: Grandpa's invisible boots shifted half a step forward...
+  { id: "shift_step", scene: "bedroom", beat: "shift_step", name: "Boot prints shift half a step toward door", framing: "MS", line: 25, at: 0, from: [1.85, 1.05, 0.85], to: [1.6, 0.95, 0.45], look: [0.35, 0.55, -1.0], fov: 40, expression: "scared" },
+  { id: "gust_jett", scene: "bedroom", beat: "gust_jett", name: "Jett clutching blanket in the gust", framing: "MS", line: 25, at: 0.5, from: [-0.35, 1.5, 0.6], to: [-0.45, 1.42, 0.3], look: [-0.75, 1.25, -1.55], fov: 34, expression: "shocked", headY: 1.496 },
+
+  // ---------------- Line 26: The floorboards shook as a heavy stomp echoed right across the threshold.
+  { id: "stomp_threshold", scene: "hallway_wet", beat: "stomp", name: "Grandpa's boots stomp the threshold, dust ring", framing: "DETAIL", line: 26, at: 0, from: [-0.55, 0.8, -1.9], to: [-0.4, 0.65, -2.5], look: [0.25, 0.12, -3.75], fov: 34, shake: 1, expression: "shocked" },
+  { id: "stomp_boards", scene: "hallway_wet", beat: "stomp_after", name: "Floorboards and boot prints after the stomp", framing: "MS", line: 26, at: 0.5, from: [0.9, 0.62, -1.2], to: [0.75, 0.5, -1.9], look: [0.05, 0.1, -3.6], fov: 34, expression: "shocked" },
+
+  // ---------------- Line 27: Then the wet footprints stopped dead.
+  { id: "wet_halted", scene: "hallway_wet", beat: "wet_halted", name: "Wet prints stopped dead", framing: "DETAIL", line: 27, at: 0, from: [-0.85, 0.55, -1.5], to: [-0.78, 0.45, -2.0], look: [0.1, 0.08, -3.75], fov: 22, expression: "shocked" },
+
+  // ---------------- Line 28: Slowly, one hesitant drag at a time, they backed down the hallway, down the stairs, out the front door into the yard.
+  { id: "retreat_pullback", scene: "hallway_wet", beat: "retreat_hall", name: "Pullback as wet prints drag away", framing: "MS", line: 28, at: 0, from: [0.0, 1.2, -1.5], to: [0.0, 1.5, 1.6], look: [0.1, 0.75, -3.9], fov: 42, expression: "worried" },
+  { id: "retreat_stairs", scene: "hallway_wet", beat: "retreat_stairs", name: "Wet prints back down the stairs", framing: "MS", line: 28, at: 0.34, from: [0.6, 1.15, -3.0], to: [0.4, 1.3, -2.2], look: [-0.2, -0.1, -6.2], fov: 42, expression: "worried" },
+  { id: "retreat_door", scene: "hallway_wet", beat: "retreat_door", name: "Prints vanish out the front door into mist", framing: "MS", line: 28, at: 0.68, from: [0.0, 0.55, -4.7], to: [0.0, 0.6, -5.2], look: [0, -0.25, -7.6], fov: 44, expression: "worried" },
+
+  // ---------------- Line 29: On Day Seven, the house went completely silent.
+  { id: "morning_hall_wide", scene: "hallway_morning", beat: "morning_wide", name: "Golden sunlit empty morning hallway", framing: "WS", line: 29, at: 0, from: [0.0, 1.4, 2.6], to: [0.0, 1.28, 1.8], look: [0, 1.0, -4.4], fov: 42, expression: "soft_smile" },
+  { id: "morning_sunbeams", scene: "hallway_morning", beat: "morning_beams", name: "Sunbeams across spotless floorboards", framing: "MS", line: 29, at: 0.5, from: [-0.75, 1.0, -1.4], to: [-0.6, 0.85, -2.0], look: [0.3, 0.18, -3.6], fov: 32, expression: "soft_smile" },
+
+  // ---------------- Line 30: I never heard Grandpa's boots again.
+  { id: "morning_floor_empty", scene: "hallway_morning", beat: "morning_floor", name: "Spotless empty floor, zero footprints", framing: "DETAIL", line: 30, at: 0, from: [0.5, 0.4, -3.3], to: [0.45, 0.35, -3.9], look: [-0.1, 0.08, -5.6], fov: 34, expression: "soft_smile" },
+
+  // ---------------- Line 31: next morning... unlock the porch... one last boot print pressed into wet concrete, turned away from our door, watching the street.
+  { id: "porch_jett_grounded", scene: "porch_morning", beat: "porch_ms", name: "Jett grounded on sunlit concrete porch", framing: "MS", line: 31, at: 0, from: [0.95, 1.34, 4.4], to: [0.65, 1.24, 3.6], look: [-0.1, 1.06, 0.6], fov: 38, expression: "soft_smile", headY: 1.536 },
+  { id: "porch_jett_smile", scene: "porch_morning", beat: "porch_cu", name: "Jett soft smile looking at the street", framing: "CU", line: 31, at: 0.28, from: [0.5, 1.52, 2.8], to: [0.35, 1.48, 2.35], look: [-0.15, 1.42, 0.75], fov: 30, expression: "smile", headY: 1.536 },
+  { id: "porch_boot_print", scene: "porch_morning", beat: "porch_print", name: "One muddy boot print, toe toward the street", framing: "DETAIL", line: 31, at: 0.54, from: [-0.95, 0.85, 3.4], to: [-0.85, 0.7, 2.95], look: [0.25, 0.1, 1.55], fov: 24, expression: "soft_smile" },
+  { id: "porch_wide", scene: "porch_morning", beat: "porch_wide", name: "Wide porch, print and sunlit street", framing: "WS", line: 31, at: 0.8, from: [2.35, 1.7, 5.6], to: [2.05, 1.8, 6.6], look: [0, 0.95, 0.9], fov: 40, expression: "soft_smile", headY: 1.536 },
+
+  // ---------------- Line 32: Even after he was gone, he stayed past midnight just to make sure nothing followed me home.
+  { id: "porch_final", scene: "porch_morning", beat: "porch_final", name: "Final golden wide of porch and street", framing: "WS", line: 32, at: 0, from: [-1.9, 2.25, 7.6], to: [-1.6, 2.65, 8.9], look: [0.2, 1.05, 0.1], fov: 42, expression: "smile", headY: 1.536 },
 ];
 
-// Story-ordered scene plan (repeated to cover any shot count without a single
-// recycled fallback sequence).
-const SCENE_PLAN: SceneId[] = [
-  ...Array(6).fill("hallway_intro"),
-  ...Array(4).fill("kitchen_fridge"),
-  ...Array(4).fill("porch_night"),
-  ...Array(4).fill("hallway_resident"),
-  ...Array(6).fill("vance_room"),
-  ...Array(4).fill("vance_yard_broom"),
-  ...Array(4).fill("vance_window_snow"),
-  ...Array(20).fill("bedroom"),
-  ...Array(4).fill("doorknob"),
-  ...Array(16).fill("hallway_wet"),
-  ...Array(5).fill("hallway_morning"),
-  ...Array(13).fill("porch_morning"),
+// Narration lines (mirror of voice_lines.json) and a distinctive anchor word per
+// line. In real timings the anchor word is located, then we step back by the
+// anchor's word offset to land the cut on the first spoken word of the line.
+// Line 0 always starts at frame 0.
+const LINE_TEXTS: string[] = [
+  "In this town, when someone dies, their footsteps stay behind for seven days.",
+  "You never see a ghost.",
+  "You just hear them moving through the house at night, repeating every single step they took when they were alive.",
+  "Opening the fridge. Checking the porch light. Walking down the hall to bed.",
+  "The rule is simple: step out of their way, leave the doors unblocked, and on the seventh night, they fade away for good.",
+  "Last winter, Mr. Vance got angry on Day Three and tried to sweep his brother's footprints off the wooden floor.",
+  "By morning, the broom was snapped in half in the yard—and for the rest of the month, heavy boots paced around the outside of his bedroom window every single night.",
+  "My name is Jett. I'm eleven, and four days ago, my grandpa passed away in his sleep.",
+  "For the first three nights, the house felt weirdly familiar.",
+  "At midnight, I'd hear the heavy thump of his work boots leave his bedroom, walk slowly down the hallway, and pause outside my door for exactly five seconds—just like he always did to make sure I was asleep.",
+  "I wasn't even scared. I just lay under my blanket and smiled in the dark.",
+  "Then on Day Five, the footsteps didn't pause outside my door.",
+  "The brass knob turned slowly. The door creaked open.",
+  "And deep indentations began pressing straight into the carpet across my bedroom floor—one heavy boot print at a time—coming directly toward my bed.",
+  "My heart froze.",
+  "I pulled the blanket up to my chin and stared at the empty air beside my pillow.",
+  "The footsteps stopped right next to my mattress, the floorboards groaning under a weight nobody could see.",
+  "Except the footprints weren't pointing at me.",
+  "They were turned away, heels against my bedframe, toes facing straight toward the open doorway.",
+  "That's when I heard it.",
+  "Squelch.",
+  "Out in the dark hallway, a second pair of footprints started appearing on the wood—small, pale, wet bare feet, dragging slowly toward my room.",
+  "Nobody else lived in our house.",
+  "My mom was asleep downstairs. And those bare footprints were already past the linen closet.",
+  "The moment they reached my doorway, a cold gust of wind slammed through the room.",
+  "Grandpa's invisible boots shifted half a step forward—standing directly between my bed and whatever was creeping in from the hall.",
+  "The floorboards shook as a heavy stomp echoed right across the threshold.",
+  "Then the wet footprints stopped dead.",
+  "Slowly, one hesitant drag at a time, they backed all the way down the hallway, down the stairs, and vanished straight out the front door into the yard.",
+  "On Day Seven, the house went completely silent.",
+  "I never heard Grandpa's boots again.",
+  "Except the next morning, when I walked downstairs to unlock the porch, there was one last boot print pressed into the wet concrete—turned away from our door, watching the street.",
+  "Even after he was gone, he stayed past midnight just to make sure nothing followed me home.",
 ];
 
-// Build a large CAMS list by cycling the scene plan so we never run out.
-const counters: Record<string, number> = {};
-const CAMS: CamSpec[] = [];
-for (let i = 0; i < 200; i++) {
-  const scene = SCENE_PLAN[i % SCENE_PLAN.length];
-  const vars = BASE_CAMS.filter((c) => c.scene === scene);
-  const pool = vars.length ? vars : BASE_CAMS;
-  const idx = counters[scene] || 0;
-  counters[scene] = idx + 1;
-  const base = pool[idx % pool.length];
-  CAMS.push({
-    scene,
-    name: `${base.name} ${idx + 1}`,
-    framing: base.framing,
-    from: [base.from[0] + (idx % 3) * 0.03, base.from[1], base.from[2] + (idx % 2) * 0.05],
-    to: [base.to[0] + (idx % 3) * 0.03, base.to[1], base.to[2] + (idx % 2) * 0.05],
-    lookFrom: [...base.lookFrom],
-    lookTo: [...base.lookTo],
-    fov: base.fov,
-    shake: base.shake,
-    expression: base.expression,
-  });
-}
+const LINE_ANCHORS: string[] = [
+  "in", "ghost", "hear", "opening", "rule", "winter", "morning", "jett", "first", "midnight", "scared",
+  "then", "brass", "indentations", "heart", "pulled", "mattress", "werent", "heels", "heard", "squelch",
+  "second", "nobody", "mom", "moment", "grandpas", "shook", "dead", "hesitant", "silent", "again", "unlock", "stayed",
+];
 
-// Word-anchored cuts. Use real timings when available; otherwise evenly spaced.
-const cuts: number[] = [0];
-const hasTimings =
-  TIMING_WORDS.length >= 20 && TIMING_START_FRAMES.length === TIMING_WORDS.length;
-if (hasTimings) {
-  const step = Math.max(3, Math.round(TIMING_WORDS.length / 85));
-  for (let i = 0; i < TIMING_START_FRAMES.length; i += step) {
-    const v = TIMING_START_FRAMES[i];
-    if (typeof v === "number" && Number.isFinite(v)) cuts.push(v);
+// Fallback line weights (characters + pause) for when real word timings are absent.
+const LINE_WEIGHTS: number[] = [
+  86, 28, 120, 84, 130, 118, 174, 94, 66, 214, 84, 71, 62, 156, 26, 86, 116, 57, 105, 31, 22,
+  151, 39, 100, 88, 140, 85, 47, 163, 57, 47, 190, 109,
+];
+
+const normToken = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function computeLineBounds(): Array<[number, number]> {
+  const total = DURATION_FRAMES;
+  const cum: number[] = [0];
+  for (let i = 0; i < LINE_WEIGHTS.length; i++) cum.push(cum[i] + LINE_WEIGHTS[i]);
+  // The opening one-take swoop always gets a full ~6 s even without real timings.
+  const openingFrames = Math.min(240, Math.max(180, Math.round(total * 0.05)));
+  const restSum = Math.max(1, cum[cum.length - 1] - cum[1]);
+  const fallbackStart = (i: number): number => {
+    if (i <= 0) return 0;
+    const idx = Math.min(i, LINE_WEIGHTS.length - 1);
+    return openingFrames + Math.round(((cum[idx] - cum[1]) / restSum) * Math.max(1, total - openingFrames));
+  };
+
+  const hasTimings = TIMING_WORDS.length >= 50 && TIMING_START_FRAMES.length === TIMING_WORDS.length;
+  const starts: number[] = [];
+  if (!hasTimings) {
+    for (let i = 0; i < LINE_TEXTS.length; i++) starts.push(fallbackStart(i));
+  } else {
+    const words = TIMING_WORDS.map(normToken);
+    let ptr = 0;
+    starts.push(0);
+    for (let i = 1; i < LINE_TEXTS.length; i++) {
+      const toks = LINE_TEXTS[i].split(/\s+/).map(normToken).filter(Boolean);
+      const anchor = normToken(LINE_ANCHORS[i] ?? "");
+      const k = Math.max(0, toks.indexOf(anchor));
+      const limit = Math.min(words.length, ptr + 74);
+      let found = -1;
+      // pass 1: exact anchor match
+      for (let j = ptr; j < limit; j++) {
+        if (words[j] === anchor) {
+          found = j;
+          break;
+        }
+      }
+      // pass 2: tolerant prefix match (whisper may inflect or split a word)
+      if (found < 0 && anchor.length >= 3) {
+        const stem = anchor.slice(0, Math.min(5, anchor.length));
+        for (let j = ptr; j < limit; j++) {
+          const w = words[j];
+          if (w && w.length >= 3 && (w.startsWith(stem) || stem.startsWith(w.slice(0, Math.min(5, w.length))))) {
+            found = j;
+            break;
+          }
+        }
+      }
+      const prev = starts[i - 1] ?? -1;
+      let frame: number;
+      if (found >= 0) {
+        const lineIdx = Math.max(ptr, found - k);
+        frame = TIMING_START_FRAMES[Math.min(found, lineIdx)];
+        ptr = found + 1;
+      } else {
+        frame = fallbackStart(i);
+        ptr = Math.max(ptr, Math.round((frame / total) * words.length) - 2);
+      }
+      if (frame <= prev) frame = Math.max(fallbackStart(i), prev + 1);
+      starts.push(Math.min(total - 1, frame));
+    }
   }
-} else {
-  for (let i = 1; i <= 91; i++) {
-    cuts.push(Math.round((i * DURATION_FRAMES) / 92));
+  const bounds: Array<[number, number]> = [];
+  for (let i = 0; i < starts.length; i++) {
+    bounds.push([starts[i], i + 1 < starts.length ? starts[i + 1] : total]);
   }
-}
-cuts.push(DURATION_FRAMES);
-
-const uniq: number[] = [];
-for (const c of cuts) {
-  const v = Math.max(0, Math.min(DURATION_FRAMES, Math.round(c)));
-  if (!uniq.length || v > uniq[uniq.length - 1]) uniq.push(v);
-}
-if (uniq[uniq.length - 1] < DURATION_FRAMES) uniq.push(DURATION_FRAMES);
-
-export const SHOTS: Shot[] = [];
-for (let i = 0; i < uniq.length - 1; i++) {
-  const start = uniq[i];
-  const end = uniq[i + 1];
-  if (end <= start) continue;
-  const spec = CAMS[Math.min(i, CAMS.length - 1)];
-  SHOTS.push({
-    id: `shot_${i + 1}`,
-    index: i + 1,
-    name: spec.name,
-    scene: spec.scene,
-    framing: spec.framing,
-    startFrame: start,
-    endFrame: end,
-    from: spec.from,
-    to: spec.to,
-    lookFrom: spec.lookFrom,
-    lookTo: spec.lookTo,
-    fov: spec.fov,
-    shake: spec.shake,
-    expression: spec.expression,
-  });
+  return bounds;
 }
 
-// Preview stills: key fixed shots across the story.
-export const PREVIEW_SHOT_IDS: string[] = [
-  "shot_1",
-  "shot_11",
-  "shot_13",
-  "shot_17",
-  "shot_20",
-  "shot_23",
-  "shot_27",
-  "shot_28",
-  "shot_30",
-  "shot_33",
-  "shot_34",
-  "shot_35",
+export const LINE_BOUNDS: Array<[number, number]> = computeLineBounds();
+
+function buildShots(): Shot[] {
+  const bounds = LINE_BOUNDS;
+  const raw: Array<Omit<Shot, "index">> = [];
+  for (const spec of SHOT_SPECS) {
+    const [ls, le] = bounds[spec.line] ?? [0, DURATION_FRAMES];
+    const start = Math.round(ls + spec.at * Math.max(0, le - ls));
+    raw.push({
+      id: spec.id,
+      name: spec.name,
+      scene: spec.scene,
+      beat: spec.beat,
+      framing: spec.framing,
+      startFrame: start,
+      endFrame: 0,
+      from: spec.from,
+      to: spec.to,
+      lookFrom: spec.look,
+      lookTo: spec.lookTo ?? spec.look,
+      fov: spec.fov,
+      shake: spec.shake ?? 0,
+      expression: spec.expression,
+      charHeadY: spec.headY,
+      allowClose: spec.allowClose,
+    });
+  }
+  // Strictly increasing cuts, clamped to the composition length.
+  let prev = -1;
+  for (const shot of raw) {
+    if (shot.startFrame <= prev) shot.startFrame = prev + 1;
+    shot.startFrame = Math.max(0, Math.min(DURATION_FRAMES - 1, shot.startFrame));
+    prev = shot.startFrame;
+  }
+  const shots: Shot[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const end = i + 1 < raw.length ? raw[i + 1].startFrame : DURATION_FRAMES;
+    if (end <= raw[i].startFrame) continue;
+    shots.push({ ...raw[i], index: shots.length + 1, startFrame: raw[i].startFrame, endFrame: end });
+  }
+  return shots;
+}
+
+export const SHOTS: Shot[] = buildShots();
+
+// 16-panel 4x4 preview contact sheet (shot id + progress inside the shot).
+export const PREVIEW_STILLS: Array<{ shotId: string; at: number }> = [
+  { shotId: "swoop_town", at: 0.05 },
+  { shotId: "swoop_town", at: 0.97 },
+  { shotId: "kitchen_spill_prints", at: 0.6 },
+  { shotId: "porch_light_on", at: 0.75 },
+  { shotId: "resident_hall", at: 0.5 },
+  { shotId: "vance_angry_cu", at: 0.5 },
+  { shotId: "yard_snapped_broom", at: 0.5 },
+  { shotId: "window_snow_wide", at: 0.5 },
+  { shotId: "bed_sad", at: 0.5 },
+  { shotId: "bed_smile", at: 0.5 },
+  { shotId: "doorknob_turn", at: 0.55 },
+  { shotId: "topdown_prints_2", at: 0.55 },
+  { shotId: "wet_hall_ms", at: 0.6 },
+  { shotId: "gust_curtains", at: 0.55 },
+  { shotId: "morning_hall_wide", at: 0.4 },
+  { shotId: "porch_wide", at: 0.5 },
 ];
+
+export function getPreviewFrame(entry: { shotId: string; at: number }): { shot: Shot; frame: number } {
+  const shot = SHOTS.find((s) => s.id === entry.shotId);
+  if (!shot) throw new Error("missing preview shot " + entry.shotId);
+  const span = shot.endFrame - shot.startFrame;
+  const frame = Math.max(shot.startFrame, Math.min(shot.endFrame - 1, shot.startFrame + Math.floor(span * entry.at)));
+  return { shot, frame };
+}
 
 export function getShotIndex(frame: number): number {
   for (let i = 0; i < SHOTS.length; i++) {

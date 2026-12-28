@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import * as THREE from "three";
 import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "three";
@@ -14,7 +15,7 @@ import { STYLE } from "./styleConfig";
 import { TIMING_WORDS, TIMING_START_FRAMES } from "./timings.generated";
 import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
-import { getSetIndex, SETS } from "./scene/sets";
+import { getLightingForScene, type LightCfg } from "./scene/sets";
 import { getShotAtFrame as getShot, getShotProgress } from "./scene/shots";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -36,12 +37,17 @@ const CameraRig: React.FC = () => {
     cameraLerp(shot.lookFrom[1], shot.lookTo[1], eased),
     cameraLerp(shot.lookFrom[2], shot.lookTo[2], eased),
   ];
-  // micro shake on stomp/impact shots
+  // 3-frame impact shake on stomp beats (decays over four frames).
   if (shot.shake > 0) {
-    const s = shot.shake;
-    pos[0] += Math.sin(frame * 1.7) * s * 0.04;
-    pos[1] += Math.cos(frame * 2.1) * s * 0.03;
-    look[0] += Math.sin(frame * 1.9) * s * 0.02;
+    const span = shot.endFrame - shot.startFrame;
+    const hit = shot.startFrame + Math.floor(span * (shot.beat === "stomp" ? 0.4 : 0.2));
+    const d = frame - hit;
+    if (d >= 0 && d <= 4) {
+      const k = shot.shake * (1 - d / 5);
+      pos[0] += (d % 2 === 0 ? 1 : -1) * 0.07 * k;
+      pos[1] += (d % 2 === 0 ? -1 : 1) * 0.055 * k;
+      look[0] += (d % 2 === 0 ? -1 : 1) * 0.035 * k;
+    }
   }
   activeCamera.position.set(pos[0], pos[1], pos[2]);
   activeCamera.fov = shot.fov;
@@ -50,15 +56,62 @@ const CameraRig: React.FC = () => {
   return null;
 };
 
+// Procedural image-based lighting: a small emissive environment (sky, ground,
+// key + rim lobes, warm practical strip) is baked to a PMREM cube per scene.
+const EnvIBL: React.FC<{ set: LightCfg }> = ({ set }) => {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = new THREE.Scene();
+    const disposables: Array<{ dispose: () => void }> = [];
+    const add = (mesh: THREE.Mesh) => {
+      env.add(mesh);
+      disposables.push(mesh.geometry as THREE.BufferGeometry);
+      disposables.push(mesh.material as THREE.Material);
+    };
+    const lobe = (color: string, pos: [number, number, number], r: number) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color }));
+      const v = new THREE.Vector3(pos[0], pos[1], pos[2]).normalize().multiplyScalar(12);
+      m.position.copy(v);
+      add(m);
+    };
+    add(new THREE.Mesh(new THREE.SphereGeometry(20, 16, 10), new THREE.MeshBasicMaterial({ color: set.hemisphere.sky, side: THREE.BackSide })));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 16), new THREE.MeshBasicMaterial({ color: set.hemisphere.ground }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -2.5;
+    add(ground);
+    lobe(set.key.color, set.key.position, 4);
+    lobe(set.rim.color, set.rim.position, 3);
+    lobe(set.fill.color, set.fill.position, 3.5);
+    lobe("#FFB45C", [0, 1.5, -8], 2.5);
+    const rt = pmrem.fromScene(env, 0.04);
+    const prevTex = scene.environment;
+    const prevInt = scene.environmentIntensity;
+    scene.environment = rt.texture;
+    scene.environmentIntensity = 0.5;
+    return () => {
+      scene.environment = prevTex;
+      scene.environmentIntensity = prevInt;
+      rt.dispose();
+      pmrem.dispose();
+      disposables.forEach((d) => d.dispose());
+    };
+  }, [gl, scene, set]);
+  return null;
+};
+
 const Lighting: React.FC = () => {
   const frame = useCurrentFrame();
-  const set = SETS[getSetIndex(frame)];
+  const shot = getShot(frame);
+  const set = getLightingForScene(shot.scene, frame);
   const shadows = STYLE.lighting.key.shadows;
 
   return (
     <>
       <color attach="background" args={[set.bg]} />
       <fog attach="fog" args={[set.fog[0], set.fog[1], set.fog[2]]} />
+      <EnvIBL set={set} />
 
       <ambientLight intensity={set.ambient.intensity} color={set.ambient.color} />
       <hemisphereLight color={set.hemisphere.sky} groundColor={set.hemisphere.ground} intensity={set.hemisphere.intensity} />
@@ -198,7 +251,7 @@ export const MainShort: React.FC = () => {
         camera={{
           fov: firstShot.fov,
           near: 0.1,
-          far: 140,
+          far: 320,
           position: toVec3(firstShot.from),
         }}
       >

@@ -1,4 +1,5 @@
 import { TIMING_WORDS, TIMING_START_FRAMES } from "../timings.generated";
+import type { SceneId } from "./shots";
 
 export type Vec3 = [number, number, number];
 
@@ -198,3 +199,138 @@ export const SETS: LightCfg[] = [
     ],
   },
 ];
+
+// ------------------------------------------------------------------ per-scene lighting
+// Each shot picks its lighting from its scene (not from wall-clock time), so
+// day beats stay golden and night beats stay moonlit no matter where cuts land.
+const mkLight = (c: Partial<LightCfg> & Pick<LightCfg, "bg" | "fog" | "ambient" | "hemisphere" | "key" | "rim" | "fill">): LightCfg => ({
+  practicals: [],
+  focal: [0, 1.4, -1.5],
+  shots: [],
+  ...c,
+});
+
+export const SCENE_LIGHTING: Record<SceneId, LightCfg> = {
+  // Dusk / night town aerial: indigo moon key + warm windows and glowing prints.
+  town_swoop: mkLight({
+    bg: "#0B1230",
+    fog: ["#101A3A", 30, 120],
+    ambient: { color: "#3E4E96", intensity: 0.5 },
+    hemisphere: { sky: "#5A72C0", ground: "#3A2E3A", intensity: 0.7 },
+    key: { color: "#9FB6FF", intensity: 1.5, position: [24, 34, -40] },
+    rim: { color: "#FFB878", intensity: 0.6, position: [-18, 12, 26] },
+    fill: { color: "#6F82C8", intensity: 0.5, position: [10, 8, 20] },
+  }),
+  hallway_intro: mkLight({
+    bg: "#080D1E",
+    fog: ["#0A1024", 10, 26],
+    ambient: { color: "#3A4A8A", intensity: 0.42 },
+    hemisphere: { sky: "#4A5CA8", ground: "#241E30", intensity: 0.62 },
+    key: { color: "#FFC27A", intensity: 1.6, position: [-2, 3, -1] },
+    rim: { color: "#6F8FE8", intensity: 1.4, position: [2, 2.4, 2] },
+    fill: { color: "#7F97E0", intensity: 0.8, position: [0, 1.5, 3] },
+  }),
+  kitchen_fridge: mkLight({
+    bg: "#0A1022",
+    fog: ["#0B1226", 9, 24],
+    ambient: { color: "#3E4C84", intensity: 0.5 },
+    hemisphere: { sky: "#5A6EB8", ground: "#2E2A34", intensity: 0.68 },
+    key: { color: "#FFD9A0", intensity: 2.0, position: [-1, 3, 1] },
+    rim: { color: "#7FA0FF", intensity: 1.3, position: [2, 2.2, 3] },
+    fill: { color: "#8FA0E0", intensity: 0.9, position: [2, 1.6, 3.5] },
+  }),
+  porch_night: mkLight({
+    bg: "#0A1024",
+    fog: ["#0D1630", 16, 46],
+    ambient: { color: "#3E4E90", intensity: 0.45 },
+    hemisphere: { sky: "#4A62B0", ground: "#2A2434", intensity: 0.65 },
+    key: { color: "#9FB6FF", intensity: 1.3, position: [8, 14, -18] },
+    rim: { color: "#FFB878", intensity: 0.4, position: [-8, 5, 12] },
+    fill: { color: "#7F8FE0", intensity: 0.7, position: [6, 3, 10] },
+  }),
+  hallway_resident: mkLight({
+    bg: "#080D1E",
+    fog: ["#0A1024", 10, 26],
+    ambient: { color: "#3A4A8A", intensity: 0.42 },
+    hemisphere: { sky: "#4A5CA8", ground: "#241E30", intensity: 0.62 },
+    key: { color: "#FFC27A", intensity: 1.7, position: [0, 3, -3] },
+    rim: { color: "#6F8FE8", intensity: 1.4, position: [2, 2.4, 1.5] },
+    fill: { color: "#7F97E0", intensity: 0.85, position: [1, 1.6, 3] },
+  }),
+  vance_room: mkLight({
+    bg: "#101A30",
+    fog: ["#121C34", 10, 26],
+    ambient: { color: "#4A5C9A", intensity: 0.48 },
+    hemisphere: { sky: "#6A82C8", ground: "#3A2E2A", intensity: 0.7 },
+    key: { color: "#FFD9A0", intensity: 2.1, position: [4, 8, 7] },
+    rim: { color: "#A8B8FF", intensity: 1.5, position: [4, 2, 7] },
+    fill: { color: "#8FA0E0", intensity: 0.8, position: [-5, 5, 3] },
+  }),
+  vance_yard_broom: mkLight({
+    bg: "#CDE6FF",
+    fog: ["#DCEAF2", 22, 58],
+    ambient: { color: "#FFE9C8", intensity: 0.75 },
+    hemisphere: { sky: "#FFF4DC", ground: "#5A7A38", intensity: 1.1 },
+    key: { color: "#FFF0CC", intensity: 2.8, position: [6, 10, 7] },
+    rim: { color: "#BFD8FF", intensity: 0.7, position: [-6, 6, -4] },
+    fill: { color: "#FFE9C8", intensity: 0.9, position: [1, 2, 2] },
+  }),
+  vance_window_snow: mkLight({
+    bg: "#0A1024",
+    fog: ["#0C142C", 10, 30],
+    ambient: { color: "#35478A", intensity: 0.5 },
+    hemisphere: { sky: "#3E5290", ground: "#0E162C", intensity: 0.55 },
+    key: { color: "#9FBFFF", intensity: 1.6, position: [3, 5, -12] },
+    rim: { color: "#FFB45C", intensity: 0.9, position: [-1.3, 1.5, 1.6] },
+    fill: { color: "#7F98E0", intensity: 0.6, position: [1, 1.8, 2] },
+  }),
+  bedroom: mkLight({
+    bg: "#080D1E",
+    fog: ["#0A0F22", 11, 28],
+    ambient: { color: "#3C4C90", intensity: 0.5 },
+    hemisphere: { sky: "#7E98DC", ground: "#3A2E3E", intensity: 0.66 },
+    key: { color: "#9FB6FF", intensity: 1.7, position: [-4, 4.5, -5] },
+    rim: { color: "#C8D8FF", intensity: 1.25, position: [2.4, 2.6, 1.6] },
+    fill: { color: "#7F9AE0", intensity: 0.8, position: [0.9, 1.8, 1.4] },
+  }),
+  doorknob: mkLight({
+    bg: "#0A1022",
+    fog: ["#0B1228", 8, 20],
+    ambient: { color: "#3A4A88", intensity: 0.5 },
+    hemisphere: { sky: "#5A72C0", ground: "#2A2234", intensity: 0.6 },
+    key: { color: "#FFD9A6", intensity: 2.2, position: [0.55, 1.55, 1.5] },
+    rim: { color: "#8FB0FF", intensity: 1.8, position: [-2.2, 2.6, 1.2] },
+    fill: { color: "#FFC27A", intensity: 0.8, position: [1.8, 1.6, 0.6] },
+  }),
+  hallway_wet: mkLight({
+    bg: "#070B1A",
+    fog: ["#0A1226", 10, 26],
+    ambient: { color: "#33437E", intensity: 0.5 },
+    hemisphere: { sky: "#4A62B0", ground: "#251F30", intensity: 0.6 },
+    key: { color: "#9FB6FF", intensity: 1.7, position: [0.5, 3, -16] },
+    rim: { color: "#FFC27A", intensity: 1.1, position: [1.2, 1.6, -3.7] },
+    fill: { color: "#8FA8E8", intensity: 0.85, position: [0, 1.8, 0.8] },
+  }),
+  hallway_morning: mkLight({
+    bg: "#FFE2B0",
+    fog: ["#F2D8A8", 18, 40],
+    ambient: { color: "#FFE6C0", intensity: 0.8 },
+    hemisphere: { sky: "#FFE6C0", ground: "#8A6A4A", intensity: 1.05 },
+    key: { color: "#FFDFA8", intensity: 2.6, position: [7, 7, -0.5] },
+    rim: { color: "#FFF0D0", intensity: 0.8, position: [-4, 4, 6] },
+    fill: { color: "#FFE9C8", intensity: 0.9, position: [0.6, 1.9, -1.6] },
+  }),
+  porch_morning: mkLight({
+    bg: "#FFDCA8",
+    fog: ["#F2DDB4", 24, 72],
+    ambient: { color: "#FFEED2", intensity: 0.8 },
+    hemisphere: { sky: "#FFF2DC", ground: "#8A7A4A", intensity: 1.05 },
+    key: { color: "#FFE4B4", intensity: 3.0, position: [7, 10, 7] },
+    rim: { color: "#BFD8FF", intensity: 0.8, position: [-6, 6, -5] },
+    fill: { color: "#FFD9A0", intensity: 0.9, position: [2, 4, -6] },
+  }),
+};
+
+export function getLightingForScene(scene: SceneId, frame: number): LightCfg {
+  return SCENE_LIGHTING[scene] ?? SETS[getSetIndex(frame)];
+}
