@@ -205,7 +205,7 @@ const SHOT_SPECS: ShotSpec[] = [
   // ---------------- Line 31: next morning... unlock the porch... one last boot print pressed into wet concrete, turned away from our door, watching the street.
   { id: "porch_jett_grounded", scene: "porch_morning", beat: "porch_ms", name: "Jett grounded on sunlit concrete porch", framing: "MS", line: 31, at: 0, from: [0.95, 1.34, 4.4], to: [0.65, 1.24, 3.6], look: [-0.1, 1.06, 0.6], fov: 38, expression: "soft_smile", headY: 1.536 },
   { id: "porch_jett_smile", scene: "porch_morning", beat: "porch_cu", name: "Jett soft smile looking at the street", framing: "CU", line: 31, at: 0.28, from: [0.5, 1.52, 2.8], to: [0.35, 1.48, 2.35], look: [-0.15, 1.42, 0.75], fov: 30, expression: "smile", headY: 1.536 },
-  { id: "porch_boot_print", scene: "porch_morning", beat: "porch_print", name: "Behind Jett: muddy print and sunlit street past the railing", framing: "MS", line: 31, at: 0.62, from: [-0.6, 1.62, -1.45], to: [-0.5, 1.54, -1.25], look: [0.0, 0.5, 6.5], fov: 46, expression: "soft_smile" },
+  { id: "porch_boot_print", scene: "porch_morning", beat: "porch_print", name: "Over Jett's right shoulder: muddy print and sunlit street past the railing", framing: "MS", line: 31, at: 0.62, from: [1.02, 1.78, -2.8], to: [0.88, 1.66, -2.4], look: [-2.3, 0.57, 8.9], fov: 50, expression: "soft_smile" },
   { id: "porch_wide", scene: "porch_morning", beat: "porch_wide", name: "Wide porch, print and sunlit street", framing: "WS", line: 31, at: 0.84, from: [2.35, 1.7, 5.6], to: [2.05, 1.8, 6.6], look: [0, 0.95, 0.9], fov: 40, expression: "soft_smile", headY: 1.536 },
 
   // ---------------- Line 32: Even after he was gone, he stayed past midnight just to make sure nothing followed me home.

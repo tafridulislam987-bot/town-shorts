@@ -693,9 +693,11 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
     ctx.strokeStyle = INK;
     ctx.lineWidth = 10;
     for (const side of [-1, 1]) {
-      const tilt = angry ? side * 0.34 : worried ? -side * 0.26 : side * 0.22;
+      // Angry brows slant DOWN toward the nose (inner end low, outer end high)
+      // and are thinner/sharper so Vance reads angry, not worried.
+      const tilt = angry ? -side * 0.46 : worried ? -side * 0.26 : side * 0.22;
       ctx.beginPath();
-      ctx.ellipse(256 + side * 94, angry ? 176 : 160, 62, 24, tilt, 0, Math.PI * 2);
+      ctx.ellipse(256 + side * 94, angry ? 158 : 160, angry ? 65 : 62, angry ? 18 : 24, tilt, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
