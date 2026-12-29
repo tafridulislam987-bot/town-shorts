@@ -7,6 +7,7 @@ import { BareFoot, BootPrint, BranchTree, ContactShadow, Drift, Glow, LightShaft
 import {
   makeConcreteTexture,
   makePlasterTexture,
+  makeRingAlphaTexture,
   makeSidingTexture,
   makeSkyTexture,
   makeSplatGrassTexture,
@@ -86,8 +87,8 @@ export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) =>
         <sphereGeometry args={[0.075, 12, 10]} />
         <meshBasicMaterial color="#FFD79A" toneMapped={false} />
       </mesh>
-      <Glow position={[-1.08, 2.02, -2.4]} size={[1.5, 1.5]} rgb="255,190,110" opacity={0.45} />
-      <pointLight position={[-1.1, 2.0, -2.4]} color="#FFC27A" intensity={4.2} distance={6} decay={2} />
+      <Glow position={[-1.08, 2.02, -2.4]} size={[1.8, 1.8]} rgb="255,190,110" opacity={0.34} />
+      <pointLight position={[-0.55, 2.0, -2.4]} color="#FFC27A" intensity={2.7} distance={10} decay={2} />
       {/* cool moonlight window on the left wall */}
       <mesh position={[-1.33, 1.8, 0.9]} rotation={[0, Math.PI / 2, 0]}>
         <planeGeometry args={[0.8, 1.1]} />
@@ -95,7 +96,7 @@ export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) =>
       </mesh>
       <Glow position={[-1.28, 1.8, 0.9]} size={[2.0, 2.2]} rgb="110,150,255" opacity={0.3} rotation={[0, Math.PI / 2, 0]} />
       <LightShaft from={[-1.3, 2.1, 0.9]} to={[0.6, 0.03, -0.6]} radius={0.7} color="#7FA0FF" opacity={0.05} />
-      <pointLight position={[-0.9, 1.8, 0.8]} color="#7FA0FF" intensity={2.8} distance={6} decay={2} />
+      <pointLight position={[-0.5, 1.7, 0.8]} color="#7FA0FF" intensity={2.0} distance={10} decay={2} />
       {/* glowing amber boot prints marching to the door */}
       {printZ.map((z, i) => {
         if (i > reveal) return null;
@@ -115,7 +116,7 @@ export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) =>
           />
         );
       })}
-      <pointLight position={[0, 0.6, -1.2]} color="#FFAE58" intensity={3.2} distance={7} decay={2} />
+      <pointLight position={[0, 0.7, -1.2]} color="#FFAE58" intensity={2.1} distance={10} decay={2} />
       {dustOn && <Drift frame={frame} center={[0, 0, -1.4]} area={[2.2, 0, 5.5]} yRange={[0.15, 2.2]} count={14} seed={31} fall={0.08} sway={0.25} size={0.045} color="#FFC27A" opacity={0.55} additive />}
       <Drift frame={frame} center={[0, 0, -0.5]} area={[2.4, 0, 3.5]} yRange={[0.2, 1.6]} count={8} seed={77} fall={-0.06} sway={0.3} size={0.07} color="#E8A24A" opacity={0.6} />
     </group>
@@ -129,9 +130,11 @@ export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) =
   const floorTex = useMemo(() => makeTileTexture("#C9C2B2", "#B0A793", "#6E695E"), []);
   const wallTex = useMemo(() => makePlasterTexture("#2A3550", "#3A4868"), []);
   const backsplashTex = useMemo(() => makeTileTexture("#D8D2C4", "#C4BCAA", "#8A8478"), []);
-  const doorAngle = 0.1 + progress * 1.3;
-  const spill = Math.min(1, 0.35 + progress * 0.8);
   const printsClose = shot.beat === "kitchen_prints";
+  // Door swings open right on "Opening the fridge" and stays open for the print beat.
+  const easeOut = 1 - Math.pow(1 - Math.min(1, progress * 1.15), 2.2);
+  const doorAngle = printsClose ? 1.42 : 0.06 + easeOut * 1.36;
+  const spill = printsClose ? 1 : Math.min(1, 0.25 + easeOut * 0.95);
   return (
     <group>
       <color attach="background" args={["#0A1022"]} />
@@ -242,13 +245,30 @@ export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) =
         <sphereGeometry args={[0.07, 12, 10]} />
         <meshBasicMaterial color="#FFE2A8" toneMapped={false} />
       </mesh>
-      <Glow position={[1.5, 2.1, -1.2]} size={[1.5, 1.5]} rgb="255,196,120" opacity={0.45} />
-      <pointLight position={[1.5, 2.05, -1.2]} color="#FFC27A" intensity={4} distance={6} decay={2} />
+      <Glow position={[1.5, 2.1, -1.2]} size={[1.6, 1.6]} rgb="255,196,120" opacity={0.34} />
+      <pointLight position={[1.5, 2.05, -1.1]} color="#FFC27A" intensity={2.7} distance={10} decay={2} />
 
-      {/* FRIDGE: body, feet, glowing interior, hinged door */}
-      <mesh position={[-0.95, 1.05, -2.02]} castShadow receiveShadow>
-        <boxGeometry args={[0.95, 2.06, 0.74]} />
+      {/* FRIDGE: hollow shell (back, sides, top, bottom) so the lit interior reads */}
+      <mesh position={[-0.95, 1.05, -2.36]} castShadow receiveShadow>
+        <boxGeometry args={[0.95, 2.06, 0.08]} />
         <meshStandardMaterial color="#C6CCD8" roughness={0.34} metalness={0.5} />
+      </mesh>
+      {[-1.385, -0.515].map((x) => (
+        <mesh key={x} position={[x, 1.05, -2.02]} castShadow receiveShadow>
+          <boxGeometry args={[0.08, 2.06, 0.66]} />
+          <meshStandardMaterial color="#C6CCD8" roughness={0.34} metalness={0.5} />
+        </mesh>
+      ))}
+      {[2.04, 0.06].map((y) => (
+        <mesh key={y} position={[-0.95, y, -2.02]} castShadow receiveShadow>
+          <boxGeometry args={[0.95, 0.08, 0.66]} />
+          <meshStandardMaterial color="#C6CCD8" roughness={0.34} metalness={0.5} />
+        </mesh>
+      ))}
+      {/* freezer / fridge divider shelf inside the cavity */}
+      <mesh position={[-0.95, 1.4, -2.06]}>
+        <boxGeometry args={[0.78, 0.045, 0.44]} />
+        <meshStandardMaterial color="#D8DEE8" roughness={0.45} metalness={0.2} />
       </mesh>
       {[-1.3, -0.6].map((x) => (
         <mesh key={x} position={[x, 0.03, -1.72]}>
@@ -256,50 +276,87 @@ export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) =
           <meshStandardMaterial color="#14161C" roughness={0.6} />
         </mesh>
       ))}
-      <mesh position={[-0.95, 1.56, -2.38]}>
-        <boxGeometry args={[0.82, 0.62, 0.05]} />
-        <meshBasicMaterial color="#FFDCA4" toneMapped={false} />
+      {/* glowing interior: cold-warm freezer back, fridge back, top light strip */}
+      <mesh position={[-0.95, 1.65, -2.3]}>
+        <boxGeometry args={[0.78, 0.6, 0.04]} />
+        <meshBasicMaterial color="#FFE4B8" toneMapped={false} />
       </mesh>
-      <mesh position={[-0.95, 1.05, -2.38]}>
-        <boxGeometry args={[0.82, 0.38, 0.05]} />
-        <meshBasicMaterial color="#FFD090" toneMapped={false} />
+      <mesh position={[-0.95, 0.85, -2.3]}>
+        <boxGeometry args={[0.78, 0.9, 0.04]} />
+        <meshBasicMaterial color="#FFD596" toneMapped={false} />
       </mesh>
-      {[1.15, 1.62].map((y) => (
-        <mesh key={y} position={[-0.95, y, -2.2]}>
-          <boxGeometry args={[0.8, 0.03, 0.36]} />
+      <mesh position={[-0.95, 1.985, -1.95]}>
+        <boxGeometry args={[0.7, 0.04, 0.07]} />
+        <meshBasicMaterial color="#FFF2D2" toneMapped={false} />
+      </mesh>
+      {/* interior shelves with groceries */}
+      {[0.62, 1.02, 1.44, 1.78].map((y) => (
+        <mesh key={y} position={[-0.95, y, -2.06]}>
+          <boxGeometry args={[0.78, 0.03, 0.44]} />
           <meshStandardMaterial color="#E8ECF2" roughness={0.4} />
         </mesh>
       ))}
-      {[[-1.15, 1.24, -2.14, "#E8E2D2", 0.12, 0.18], [-0.86, 1.3, -2.14, "#C85A4A", 0.14, 0.2], [-0.68, 1.72, -2.16, "#8AB07A", 0.16, 0.16]].map(([x, y, z, c, w, h], i) => (
-        <mesh key={i} position={[x as number, y as number, z as number]}>
-          <boxGeometry args={[w as number, h as number, 0.1]} />
+      {[[-1.18, 0.76, "#E8E2D2", 0.12, 0.22], [-0.98, 0.74, "#C85A4A", 0.14, 0.2], [-0.76, 0.78, "#8AB07A", 0.15, 0.24], [-1.15, 1.18, "#D8C8A8", 0.14, 0.26], [-0.85, 1.16, "#7A9AC0", 0.12, 0.22], [-0.68, 1.2, "#D8A03A", 0.13, 0.22], [-1.05, 1.6, "#C85A4A", 0.16, 0.2], [-0.78, 1.62, "#8AB07A", 0.15, 0.18]].map(([x, y, c, w, h], i) => (
+        <mesh key={i} position={[x as number, y as number, -2.08]}>
+          <boxGeometry args={[w as number, h as number, 0.12]} />
           <meshStandardMaterial color={c as string} roughness={0.6} />
         </mesh>
       ))}
-      <pointLight position={[-0.95, 1.25, -1.85]} color="#FFD29A" intensity={3.2 + spill * 4.2} distance={6.5} decay={2} />
+      <pointLight position={[-0.9, 1.15, -1.4]} color="#FFD29A" intensity={2.0 + spill * 2.8} distance={9} decay={2} />
+      {/* door group: freezer door above, fridge door below, seam, gasket, two steel handles, door bins */}
       <group position={[-1.425, 0, -1.62]} rotation={[0, -doorAngle, 0]}>
-        <mesh position={[0.475, 1.06, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.95, 2.0, 0.075]} />
+        <mesh position={[0.475, 1.72, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.95, 0.62, 0.075]} />
           <meshStandardMaterial color="#D4DAE4" roughness={0.32} metalness={0.5} />
         </mesh>
-        <mesh position={[0.475, 1.36, 0.045]}>
-          <boxGeometry args={[0.88, 0.02, 0.02]} />
-          <meshStandardMaterial color="#8A9098" roughness={0.4} metalness={0.5} />
+        <mesh position={[0.475, 0.71, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.95, 1.28, 0.075]} />
+          <meshStandardMaterial color="#D4DAE4" roughness={0.32} metalness={0.5} />
         </mesh>
-        <mesh position={[0.86, 1.12, 0.075]} castShadow>
-          <cylinderGeometry args={[0.022, 0.022, 0.62, 8]} />
-          <meshStandardMaterial color="#9AA2AE" metalness={0.8} roughness={0.25} />
+        {/* freezer / fridge door seam */}
+        <mesh position={[0.475, 1.38, 0.005]}>
+          <boxGeometry args={[0.955, 0.045, 0.092]} />
+          <meshStandardMaterial color="#262A32" roughness={0.6} />
         </mesh>
-        {[0.62, 0.3].map((y) => (
-          <mesh key={y} position={[0.475, y, -0.06]}>
-            <boxGeometry args={[0.76, 0.12, 0.05]} />
+        {/* rubber gasket on the inner face */}
+        <mesh position={[0.475, 1.06, -0.045]}>
+          <boxGeometry args={[0.88, 1.94, 0.02]} />
+          <meshStandardMaterial color="#6E747E" roughness={0.7} />
+        </mesh>
+        {/* two metallic handles on standoffs */}
+        {[{ y: 1.7, h: 0.32 }, { y: 0.98, h: 0.62 }].map(({ y, h }) => (
+          <group key={y}>
+            {[y - h * 0.3, y + h * 0.3].map((sy) => (
+              <mesh key={sy} position={[0.86, sy, 0.06]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.014, 0.014, 0.07, 8]} />
+                <meshStandardMaterial color="#B8C0CC" metalness={0.85} roughness={0.22} />
+              </mesh>
+            ))}
+            <mesh position={[0.86, y, 0.1]} castShadow>
+              <cylinderGeometry args={[0.025, 0.025, h, 12]} />
+              <meshStandardMaterial color="#C4CCD8" metalness={0.9} roughness={0.18} />
+            </mesh>
+          </group>
+        ))}
+        {/* inner door bins + a carton and jug */}
+        {[1.74, 1.02, 0.52, 0.2].map((y) => (
+          <mesh key={y} position={[0.475, y, -0.075]}>
+            <boxGeometry args={[0.78, 0.12, 0.06]} />
             <meshStandardMaterial color="#C8D0DC" roughness={0.4} />
           </mesh>
         ))}
+        <mesh position={[0.3, 1.66, -0.11]}>
+          <boxGeometry args={[0.13, 0.22, 0.1]} />
+          <meshStandardMaterial color="#F2EEE2" roughness={0.6} />
+        </mesh>
+        <mesh position={[0.64, 0.98, -0.11]}>
+          <boxGeometry args={[0.14, 0.2, 0.1]} />
+          <meshStandardMaterial color="#7AA0C8" roughness={0.6} />
+        </mesh>
       </group>
       {/* warm volumetric spill onto the floor */}
       <LightShaft from={[-0.85, 1.35, -1.75]} to={[-0.42, 0.02, -0.8]} radius={0.9} color="#FFD9A0" opacity={0.055 * spill} />
-      <Glow position={[-0.4, 0.03, -0.85]} size={[2.1, 1.9]} rgb="255,196,120" opacity={0.28 * spill} rotation={[-Math.PI / 2, 0, 0]} />
+      <Glow position={[-0.4, 0.03, -0.85]} size={[2.3, 2.0]} rgb="255,196,120" opacity={0.3 * spill} rotation={[-Math.PI / 2, 0, 0]} />
       {/* two sculpted boot prints in the fridge spill, toes toward the fridge */}
       <BootPrint position={[-0.55, 0.02, -0.95]} rotationY={Math.PI - 0.08} scale={1.05} side="L" color="#3A2412" emissive="#FF9A3C" emissiveIntensity={0.42 + spill * 0.28} glow />
       <BootPrint position={[-0.2, 0.02, -0.74]} rotationY={Math.PI + 0.1} scale={1.05} side="R" color="#3A2412" emissive="#FF9A3C" emissiveIntensity={0.42 + spill * 0.28} glow />
@@ -384,9 +441,10 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <sphereGeometry args={[0.18, 12, 10]} />
         <meshBasicMaterial color="#FFD899" toneMapped={false} />
       </mesh>
-      <Glow position={[3.12, 3.36, 7.0]} size={[3.2, 3.2]} rgb="255,196,120" opacity={0.5} />
-      <LightShaft from={[3.12, 3.34, 7.0]} to={[3.0, 0.03, 7.2]} radius={1.5} color="#FFC27A" opacity={0.05} />
-      <pointLight position={[3.12, 3.3, 7.0]} color="#FFC27A" intensity={6} distance={10} decay={2} />
+      <Glow position={[3.12, 3.36, 7.0]} size={[2.8, 2.8]} rgb="255,196,120" opacity={0.34} />
+      <LightShaft from={[3.12, 3.34, 7.0]} to={[3.0, 0.03, 7.2]} radius={1.5} color="#FFC27A" opacity={0.04} />
+      <Glow position={[3.12, 0.02, 7.0]} size={[5.5, 5.5]} rgb="255,190,112" opacity={0.2} rotation={[-Math.PI / 2, 0, 0]} />
+      <pointLight position={[3.12, 3.2, 7.0]} color="#FFC27A" intensity={3.6} distance={14} decay={2} />
 
       {/* hero house facade */}
       <mesh position={[0, 1.5, -2.74]} castShadow receiveShadow>
@@ -487,7 +545,7 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       </mesh>
       <mesh position={[0.82, 1.92, -2.36]}>
         <boxGeometry args={[0.13, 0.2, 0.13]} />
-        <meshStandardMaterial color="#FFE6B2" emissive="#FFCB77" emissiveIntensity={0.12 + lampK * 1.5} toneMapped={false} />
+        <meshStandardMaterial color="#FFE6B2" emissive="#FFCB77" emissiveIntensity={0.1 + lampK * 1.9} toneMapped={false} />
       </mesh>
       {[-0.075, 0.075].map((dx) => (
         <mesh key={dx} position={[0.82 + dx, 1.92, -2.29]}>
@@ -501,9 +559,14 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
           <meshStandardMaterial color="#1E1610" roughness={0.55} />
         </mesh>
       ))}
-      <Glow position={[0.82, 1.9, -2.2]} size={[2.6, 2.6]} rgb="255,190,110" opacity={0.06 + lampK * 0.45} />
-      <pointLight position={[0.82, 1.85, -2.1]} color="#FFC27A" intensity={0.2 + lampK * 6.5} distance={8} decay={2} />
-      <LightShaft from={[0.82, 1.82, -2.28]} to={[0.3, 0.21, -1.2]} radius={1.15} color="#FFC27A" opacity={0.05 * lampK + 0.012} />
+      <Glow position={[0.82, 1.9, -2.2]} size={[2.8, 2.8]} rgb="255,190,110" opacity={0.05 + lampK * 0.3} />
+      {/* soft radial bloom across the siding directly behind the glass */}
+      <Glow position={[0.82, 1.88, -2.595]} size={[2.8, 2.8]} rgb="255,186,104" opacity={0.03 + lampK * 0.24} />
+      <pointLight position={[0.82, 1.95, -1.6]} color="#FFC27A" intensity={0.12 + lampK * 3.8} distance={11} decay={2} />
+      <LightShaft from={[0.82, 1.82, -2.28]} to={[0.3, 0.21, -1.2]} radius={1.15} color="#FFC27A" opacity={0.045 * lampK + 0.008} />
+      {/* warm falloff across deck, doormat and steps */}
+      <Glow position={[0.7, 0.212, -1.7]} size={[3.0, 2.2]} rgb="255,186,104" opacity={0.03 + lampK * 0.2} rotation={[-Math.PI / 2, 0, 0]} />
+      <Glow position={[0.35, 0.11, 0.6]} size={[2.2, 1.1]} rgb="255,186,104" opacity={0.02 + lampK * 0.16} rotation={[-Math.PI / 2, 0, 0]} />
       {/* porch boot prints that light up with the lantern */}
       <BootPrint position={[-0.2, 0.21, -1.28]} rotationY={Math.PI + 0.08} scale={0.9} side="L" color="#2A1A0E" emissive="#FF9A3C" emissiveIntensity={0.12 + printGlow * 0.7} glow={lampOn} />
       <BootPrint position={[0.16, 0.21, -1.05]} rotationY={Math.PI - 0.08} scale={0.9} side="R" color="#2A1A0E" emissive="#FF9A3C" emissiveIntensity={0.12 + printGlow * 0.7} glow={lampOn} />
@@ -519,9 +582,9 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         );
       })}
       <Drift frame={frame} center={[0, 0, 4]} area={[8, 0, 6]} yRange={[0.3, 3.0]} count={12} seed={14} fall={0.1} sway={0.5} size={0.07} color="#E8A24A" opacity={0.6} />
-      {/* lighting: cool night key + warm practicals */}
-      <hemisphereLight color="#4A62B0" groundColor="#2A2434" intensity={0.5} />
-      <directionalLight position={[8, 14, -18]} color="#9FB6FF" intensity={0.9} />
+      {/* lighting: cool night key + soft warm practicals */}
+      <hemisphereLight color="#4E68B8" groundColor="#2A2434" intensity={0.64} />
+      <directionalLight position={[8, 14, -18]} color="#9FB6FF" intensity={0.95} />
       <directionalLight position={[-8, 5, 12]} color="#FFB878" intensity={0.2} />
     </group>
   );
@@ -580,8 +643,8 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
         <planeGeometry args={[2.0, 2.8]} />
         <meshBasicMaterial color="#3A2A1A" toneMapped={false} />
       </mesh>
-      <Glow position={[0, 1.2, -5.0]} size={[3.0, 3.4]} rgb="255,190,110" opacity={0.32} />
-      <pointLight position={[0, 1.5, -5.6]} color="#FFC27A" intensity={4.5} distance={9} decay={2} />
+      <Glow position={[0, 1.2, -5.0]} size={[3.0, 3.4]} rgb="255,190,110" opacity={0.28} />
+      <pointLight position={[0, 1.5, -5.6]} color="#FFC27A" intensity={3.0} distance={12} decay={2} />
       {/* runner rug */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -1.1]} receiveShadow>
         <planeGeometry args={[1.0, 7.0]} />
@@ -609,8 +672,8 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
         <sphereGeometry args={[0.075, 12, 10]} />
         <meshBasicMaterial color="#FFD79A" toneMapped={false} />
       </mesh>
-      <Glow position={[-1.08, 2.02, 0.7]} size={[1.5, 1.5]} rgb="255,190,110" opacity={0.42} />
-      <pointLight position={[-1.1, 2.0, 0.7]} color="#FFC27A" intensity={3.8} distance={5} decay={2} />
+      <Glow position={[-1.08, 2.02, 0.7]} size={[1.8, 1.8]} rgb="255,190,110" opacity={0.3} />
+      <pointLight position={[-0.45, 2.0, 0.7]} color="#FFC27A" intensity={2.4} distance={9} decay={2} />
       {/* prints: glow on the rug; in the door beat the closest ones fade through the doorway */}
       {prints.map((z, i) => {
         const beyond = z < -1.9;
@@ -634,8 +697,8 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
       {/* nervous resident (scholar) pressed to the left wall, turned toward camera */}
       <DressedCharacter def={RESIDENT_DEF} position={[-0.92, 0, -1.1]} rotationY={Math.PI / 2 - 0.35} frame={frame} expression={shot.expression} idle={0.35} />
       <ContactShadow position={[-0.62, 0.005, -1.1]} size={[1.2, 1.5]} opacity={0.4} />
-      <Drift frame={frame} center={[0, 0, -2.4]} area={[2.2, 0, 4.5]} yRange={[0.2, 2.2]} count={12} seed={41} fall={0.06} sway={0.25} size={0.045} color="#FFC27A" opacity={0.5} additive />
-      <pointLight position={[0, 0.7, -1.6]} color="#FFAE58" intensity={2.6} distance={7} decay={2} />
+      <Drift frame={frame} center={[0, 0, -2.4]} area={[2.2, 0, 4.5]} yRange={[0.2, 2.2]} count={12} seed={41} fall={0.06} sway={0.25} size={0.04} color="#FFC27A" opacity={0.3} additive />
+      <pointLight position={[0, 0.8, -1.4]} color="#FFAE58" intensity={1.7} distance={10} decay={2} />
     </group>
   );
 };
@@ -733,8 +796,10 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
   }
 
   const stomp = beat === "stomp" || beat === "stomp_after";
-  const ringK = beat === "stomp" ? Math.min(1, progress * 1.4) : 1;
-  const ringFade = beat === "stomp" ? 1 - progress * 0.7 : 0.4;
+  const ringTex = useMemo(() => makeRingAlphaTexture(), []);
+  const ringK = beat === "stomp" ? Math.min(1, progress * 1.7) : 1;
+  // Fast-fading dust shockwave: gone well before the cut.
+  const ringFade = beat === "stomp" ? Math.pow(Math.max(0, 1 - progress), 1.9) : 0;
 
   return (
     <group>
@@ -804,8 +869,8 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <planeGeometry args={[1.0, 2.15]} />
         <meshBasicMaterial color="#2A1C12" toneMapped={false} />
       </mesh>
-      <Glow position={[1.36, 1.1, -3.7]} size={[2.6, 1.4]} rgb="255,180,95" opacity={0.32} rotation={[0, -Math.PI / 2, 0]} />
-      <pointLight position={[1.15, 1.3, -3.7]} color="#FFB45C" intensity={4.5} distance={6} decay={2} />
+      <Glow position={[1.36, 1.1, -3.7]} size={[2.6, 1.4]} rgb="255,180,95" opacity={0.26} rotation={[0, -Math.PI / 2, 0]} />
+      <pointLight position={[0.5, 1.3, -3.7]} color="#FFB45C" intensity={2.6} distance={10} decay={2} />
 
       {/* LINEN CLOSET (recessed, left wall, z -2.45 .. -1.35) with ajar louvered door */}
       <group>
@@ -873,7 +938,7 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
             </mesh>
           ))}
         </group>
-        <pointLight position={[-0.72, 1.78, -1.9]} color="#FFD9A6" intensity={1.6} distance={3.2} decay={2} />
+        <pointLight position={[-0.35, 1.7, -1.9]} color="#FFD9A6" intensity={1.1} distance={5} decay={2} />
         <Glow position={[-1.1, 1.75, -1.9]} size={[1.8, 2.2]} rgb="255,200,130" opacity={0.2} rotation={[0, Math.PI / 2, 0]} />
         <ContactShadow position={[-1.0, 0.006, -1.9]} size={[0.9, 1.6]} opacity={0.5} />
       </group>
@@ -891,8 +956,8 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <sphereGeometry args={[0.07, 12, 10]} />
         <meshBasicMaterial color="#FFD79A" toneMapped={false} />
       </mesh>
-      <Glow position={[-1.16, 1.97, -4.9]} size={[1.6, 1.6]} rgb="255,190,110" opacity={0.4} />
-      <pointLight position={[-1.1, 1.9, -4.9]} color="#FFC27A" intensity={3.6} distance={5} decay={2} />
+      <Glow position={[-1.16, 1.97, -4.9]} size={[1.6, 1.6]} rgb="255,190,110" opacity={0.24} />
+      <pointLight position={[-0.6, 1.9, -4.9]} color="#FFC27A" intensity={1.25} distance={9} decay={2} />
 
       {/* FRONT DOOR at the bottom of the stairs, open to the misty night yard */}
       <mesh position={[-1.1, -0.15, -7.22]}>
@@ -928,11 +993,11 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <sphereGeometry args={[0.17, 12, 10]} />
         <meshBasicMaterial color="#FFD899" toneMapped={false} />
       </mesh>
-      <Glow position={[-2.4, 2.55, -12.2]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.5} />
-      <pointLight position={[-2.4, 2.4, -12.0]} color="#FFC27A" intensity={5.5} distance={10} decay={2} />
-      <pointLight position={[0, 0.4, -8.3]} color="#7FA0D8" intensity={4.5} distance={9} decay={2} />
+      <Glow position={[-2.4, 2.55, -12.2]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.3} />
+      <pointLight position={[-2.4, 2.4, -12.0]} color="#FFC27A" intensity={2.3} distance={14} decay={2} />
+      <pointLight position={[0, 0.9, -8.0]} color="#7FA0D8" intensity={1.3} distance={12} decay={2} />
       {/* drifting mist in the yard and on the stairs */}
-      {[[-9.0, 0.16], [-10.6, 0.12], [-12.2, 0.1]].map(([z, op], i) => (
+      {[[-9.0, 0.06], [-10.6, 0.05], [-12.2, 0.04]].map(([z, op], i) => (
         <mesh key={i} position={[Math.sin(t * 0.5 + i) * 0.8, -0.1 + i * 0.25, z]}>
           <planeGeometry args={[11, 2.2]} />
           <meshBasicMaterial color="#9FB8E8" transparent opacity={op} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide} />
@@ -951,7 +1016,7 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         [[-0.28, 0.016, -2.3], [0.2, 0.016, -2.55], [-0.16, 0.016, -2.9]].map((p, i) => (
           <mesh key={i} position={[p[0], p[1], p[2]]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.045 + (i % 2) * 0.02, 12]} />
-            <meshStandardMaterial color="#D6EEFF" roughness={0.06} metalness={0.1} transparent opacity={0.8} emissive="#16364A" emissiveIntensity={0.6} />
+            <meshStandardMaterial color="#C8E0F0" roughness={0.28} metalness={0.05} transparent opacity={0.42} emissive="#16364A" emissiveIntensity={0.4} />
           </mesh>
         ))}
 
@@ -960,25 +1025,27 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <group>
           <BootPrint position={[0.02, 0.016, -3.52]} rotationY={Math.PI + 0.06} scale={1.42} side="L" color="#0E0C14" emissive="#FF9A3C" emissiveIntensity={0.3} />
           <BootPrint position={[0.4, 0.016, -3.46]} rotationY={Math.PI - 0.08} scale={1.42} side="R" color="#0E0C14" emissive="#FF9A3C" emissiveIntensity={0.3} />
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.03, -3.5]} scale={0.5 + ringK * 1.9}>
-            <ringGeometry args={[0.55, 0.8, 48]} />
-            <meshBasicMaterial color="#FFD9A6" transparent opacity={0.75 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+          {/* thin fast-fading radial floor dust burst hugging y = 0.015 */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.015, -3.5]} scale={[0.6 + ringK * 3.0, 0.6 + ringK * 3.0, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial map={ringTex} color="#E8D8BE" transparent opacity={0.72 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.028, -3.5]} scale={0.4 + ringK * 2.6}>
-            <ringGeometry args={[0.6, 0.72, 48]} />
-            <meshBasicMaterial color="#9FC4FF" transparent opacity={0.5 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.014, -3.5]} scale={[0.4 + ringK * 1.7, 0.4 + ringK * 1.7, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial map={ringTex} color="#9FC4FF" transparent opacity={0.38 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
           </mesh>
-          <Glow position={[0.2, 0.05, -3.5]} size={[2.6, 2.2]} rgb="255,190,110" opacity={0.4 * ringFade} rotation={[-Math.PI / 2, 0, 0]} />
-          <Drift frame={frame} center={[0.2, 0.15, -3.45]} area={[1.6, 0, 1.1]} yRange={[0.06, 1.4]} count={24} seed={33} fall={-0.55} sway={0.35} size={0.06} color="#C8D8F0" opacity={0.55} additive />
+          <Glow position={[0.2, 0.016, -3.5]} size={[1.7, 1.25]} rgb="255,196,130" opacity={0.22 * ringFade} rotation={[-Math.PI / 2, 0, 0]} />
+          <Drift frame={frame} center={[0.2, 0.12, -3.45]} area={[1.6, 0, 1.1]} yRange={[0.05, 1.1]} count={22} seed={33} fall={-0.5} sway={0.35} size={0.04} color="#D8C8B0" opacity={0.32} additive />
         </group>
       )}
 
-      {/* lights: cool moon through the front door, warm doorways, soft fill */}
-      <hemisphereLight color="#4A62B0" groundColor="#251F30" intensity={0.5} />
-      <directionalLight position={[0.5, 3, -16]} color="#9FB6FF" intensity={1.1} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={26} />
-      <pointLight position={[0, 1.8, 0.8]} color="#8FA8E8" intensity={3.4} distance={8} decay={2} />
-      <pointLight position={[0, 1.6, -4.6]} color="#FFC27A" intensity={3.8} distance={6} decay={2} />
-      <Drift frame={frame} center={[0, 0, -2.2]} area={[2.4, 0, 5.5]} yRange={[0.15, 2.3]} count={16} seed={47} fall={0.05} sway={0.3} size={0.04} color="#B8CCF0" opacity={0.5} additive />
+      {/* lights: cool moon through the front door, warm doorways, soft fill.
+          Stair and front-door glare is cut so landing wood, stairs and yard door stay readable. */}
+      <hemisphereLight color="#4E68B8" groundColor="#251F30" intensity={0.62} />
+      <directionalLight position={[0.5, 3, -16]} color="#9FB6FF" intensity={0.9} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={26} />
+      <pointLight position={[0, 1.8, 0.8]} color="#8FA8E8" intensity={2.2} distance={10} decay={2} />
+      <pointLight position={[0, 1.6, -4.6]} color="#FFC27A" intensity={1.5} distance={10} decay={2} />
+      <Drift frame={frame} center={[0, 0, -2.2]} area={[2.4, 0, 5.5]} yRange={[0.15, 2.3]} count={16} seed={47} fall={0.05} sway={0.3} size={0.03} color="#B8CCF0" opacity={0.3} additive />
     </group>
   );
 };
@@ -1077,8 +1144,8 @@ export const HallwayMorning: React.FC<SceneProps> = ({ frame }) => {
       <hemisphereLight color="#FFE6C0" groundColor="#8A6A4A" intensity={0.76} />
       <directionalLight position={[7, 7, -0.5]} color="#FFDFA8" intensity={1.55} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={22} />
       <directionalLight position={[-4, 4, 6]} color="#FFF0D0" intensity={0.45} />
-      <pointLight position={[0.6, 1.9, -1.6]} color="#FFE2A8" intensity={3.2} distance={8} decay={2} />
-      <pointLight position={[0, 2.2, -5.0]} color="#FFE2A8" intensity={2.6} distance={8} decay={2} />
+      <pointLight position={[0.6, 1.9, -1.6]} color="#FFE2A8" intensity={2.2} distance={11} decay={2} />
+      <pointLight position={[0, 2.2, -5.0]} color="#FFE2A8" intensity={1.8} distance={11} decay={2} />
     </group>
   );
 };

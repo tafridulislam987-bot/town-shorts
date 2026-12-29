@@ -75,16 +75,18 @@ export const DressedCharacter: React.FC<DressedCharacterProps> = ({
       breatheOffset: 0.008 * Math.sin(t * 1.9) * idle,
     };
     if (def.key === "wizard") {
-      // Mr. Vance: bent over, sweeping hard with his right arm; left arm braced.
-      const sweep = Math.sin(t * 4.4);
-      base.torsoRotX = 0.16;
-      base.torsoRotY = sweep * 0.16;
-      base.headRotX = 0.08;
-      base.headRotY = -sweep * 0.12;
-      base.rightArmRotX = -0.6 + sweep * 0.32;
-      base.rightArmRotZ = 0.16;
-      base.leftArmRotX = -0.34 - sweep * 0.2;
-      base.leftArmRotZ = -0.16;
+      // Mr. Vance: bent over, driving a wide side-to-side sweeping arc with his
+      // torso and both arms; the broom stays locked in his right hand.
+      const sweep = Math.sin(t * 3.8);
+      const follow = Math.cos(t * 3.8) * 0.12;
+      base.torsoRotX = 0.2;
+      base.torsoRotY = sweep * 0.3;
+      base.headRotX = 0.1;
+      base.headRotY = -sweep * 0.2;
+      base.rightArmRotX = -0.72 + sweep * 0.5 + follow;
+      base.rightArmRotZ = 0.12 + sweep * 0.34;
+      base.leftArmRotX = -0.5 - sweep * 0.26;
+      base.leftArmRotZ = -0.12 + sweep * 0.2;
     } else if (def.key === "scholar") {
       const sway = Math.sin(t * 1.7);
       base.headRotX = -0.06;

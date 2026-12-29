@@ -298,26 +298,27 @@ export const BareFoot: React.FC<{
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#D6EEFF",
-        roughness: 0.07,
-        metalness: 0.05,
+        color: "#CFE4F4",
+        roughness: 0.24,
+        metalness: 0.03,
         transparent: opacity < 1,
         opacity,
         emissive: "#16364A",
-        emissiveIntensity: 0.32,
-        envMapIntensity: 1.25,
+        emissiveIntensity: 0.3,
+        envMapIntensity: 0.7,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
     [opacity],
   );
-  // RIGHT-foot layout: [x, z, radius]; big toe (largest) on the medial (-x) side
+  // RIGHT-foot layout: [x, z, radius]; big toe (largest) on the medial (-x) side.
+  // Toes sit just off the ball of the foot so the gap reads as a toe line, not loose dots.
   const toes: Array<[number, number, number]> = [
-    [-0.108, 0.175, 0.036],
-    [-0.066, 0.2, 0.03],
-    [-0.026, 0.215, 0.025],
-    [0.014, 0.21, 0.022],
-    [0.05, 0.19, 0.018],
+    [-0.104, 0.152, 0.034],
+    [-0.064, 0.176, 0.028],
+    [-0.025, 0.19, 0.023],
+    [0.013, 0.186, 0.02],
+    [0.047, 0.168, 0.016],
   ];
   const mir = side === "L" ? -1 : 1;
   return (
@@ -328,10 +329,10 @@ export const BareFoot: React.FC<{
           <sphereGeometry args={[1, 14, 8]} />
         </mesh>
       ))}
-      {/* wet specular glint */}
-      <mesh position={[-0.02, 0.016, 0.06]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.03, 12]} />
-        <meshBasicMaterial color="#F2FBFF" transparent opacity={0.45} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+      {/* soft wet sheen (kept faint so no hot specular blob) */}
+      <mesh position={[-0.02, 0.016, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.055, 16]} />
+        <meshBasicMaterial color="#CFE6F5" transparent opacity={0.14} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
     </group>
   );
@@ -405,8 +406,30 @@ export const BranchTree: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
-// Drifting particles (snow, dust, petals, leaves). CPU-cheap InstancedMesh.
+// Drifting particles (snow, dust, petals, leaves). CPU-cheap InstancedMesh of
+// tiny soft circular radial-gradient sprites (never squares).
 // ---------------------------------------------------------------------------
+let moteTex: THREE.CanvasTexture | null = null;
+const getMoteTexture = (): THREE.CanvasTexture => {
+  if (moteTex) return moteTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, 64, 64);
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.4, "rgba(255,255,255,0.62)");
+  g.addColorStop(0.75, "rgba(255,255,255,0.18)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  moteTex = tex;
+  return tex;
+};
+
 export const Drift: React.FC<{
   frame: number;
   center: V3;
@@ -421,24 +444,22 @@ export const Drift: React.FC<{
   opacity?: number;
   additive?: boolean;
   shape?: "plane" | "sphere";
-}> = ({ frame, center, area, yRange, count, seed = 3, fall = 1, sway = 0.3, size = 0.05, color = "#FFFFFF", opacity = 0.8, additive = false, shape = "plane" }) => {
-  const geo = useMemo(
-    () => (shape === "sphere" ? new THREE.SphereGeometry(0.5, 6, 5) : new THREE.PlaneGeometry(1, 1)),
-    [shape],
-  );
-  const mat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      }),
-    [color, opacity, additive],
-  );
+}> = ({ frame, center, area, yRange, count, seed = 3, fall = 1, sway = 0.3, size = 0.05, color = "#FFFFFF", opacity = 0.8, additive = true, shape = "plane" }) => {
+  const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
+  const mat = useMemo(() => {
+    const tex = getMoteTexture();
+    const op = Math.min(0.35, Math.max(0.15, opacity));
+    return new THREE.MeshBasicMaterial({
+      map: tex,
+      color,
+      transparent: true,
+      opacity: op,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+  }, [color, opacity, additive]);
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(geo, mat, count);
     m.frustumCulled = false;
@@ -448,25 +469,101 @@ export const Drift: React.FC<{
     const rng = mulberry32(seed);
     const o = new THREE.Object3D();
     const t = frame / 30;
+    // Sprites stay tiny (0.02-0.05 units) so they read as motes, flakes and dust.
+    const base = Math.min(0.05, Math.max(0.02, size));
+    const sphereK = shape === "sphere" ? 1.0 : 0.92;
     for (let i = 0; i < count; i++) {
       const bx = (rng() - 0.5) * area[0];
       const bz = (rng() - 0.5) * area[2];
       const phase = rng();
       const sp = 0.55 + rng() * 0.9;
       const ph = rng() * Math.PI * 2;
+      const depth = 0.65 + rng() * 0.7; // near / far perspective variation
       const span = yRange[1] - yRange[0];
       const yy = yRange[0] + ((((phase + (t * fall * sp) / Math.max(0.5, span)) % 1) + 1) % 1) * span;
       const xx = center[0] + bx + Math.sin(t * 1.5 + ph) * sway * sp;
       const zz = center[2] + bz + Math.cos(t * 1.1 + ph * 1.3) * sway * 0.6;
       o.position.set(xx, yy, zz);
-      o.rotation.set(t * (0.6 + sp) + ph, t * 0.8 * sp + ph * 0.5, ph);
-      o.scale.setScalar(size * (0.7 + (i % 5) * 0.12));
+      o.rotation.set(0, 0, ph + t * 0.25 * (i % 2 ? 1 : -1));
+      o.scale.setScalar(base * sphereK * depth);
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
-  }, [frame, mesh, center, area, yRange, count, seed, fall, sway, size]);
+  }, [frame, mesh, center, area, yRange, count, seed, fall, sway, size, shape]);
   return <primitive object={mesh} dispose={null} />;
+};
+
+// ---------------------------------------------------------------------------
+// Layered evergreen pine silhouette (tiered cones) with optional snow caps.
+// ---------------------------------------------------------------------------
+export const Pine: React.FC<{
+  position: V3;
+  height?: number;
+  radius?: number;
+  color?: string;
+  snow?: boolean;
+  shadow?: boolean;
+}> = ({ position, height = 4.2, radius = 1.0, color = "#1E3A34", snow = false, shadow = true }) => {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }), [color]);
+  const snowMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#E4EEFC", roughness: 0.9 }), []);
+  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#3A2A20", roughness: 0.9 }), []);
+  const tiers = [0, 1, 2, 3];
+  const parts = tiers.map((i) => {
+    const k = i / (tiers.length - 1);
+    const r = radius * (1 - k * 0.58);
+    const h = height * 0.42;
+    const y = height * (0.16 + k * 0.56) + h / 2;
+    return { r, h, y };
+  });
+  return (
+    <group position={position}>
+      <mesh position={[0, height * 0.12, 0]} material={trunkMat} castShadow={shadow}>
+        <cylinderGeometry args={[radius * 0.09, radius * 0.13, height * 0.24, 7]} />
+      </mesh>
+      {parts.map((p, i) => (
+        <React.Fragment key={i}>
+          <mesh position={[0, p.y, 0]} material={mat} castShadow={shadow} receiveShadow>
+            <coneGeometry args={[p.r, p.h, 9]} />
+          </mesh>
+          {snow && (
+            <mesh position={[0, p.y + p.h * 0.28, 0]} material={snowMat}>
+              <coneGeometry args={[p.r * 0.82, p.h * 0.42, 9]} />
+            </mesh>
+          )}
+        </React.Fragment>
+      ))}
+    </group>
+  );
+};
+
+// Crisp procedural grass clump: a fan of thin tapered blades (one merged geometry).
+export const makeGrassClumpGeometry = (blades = 9, height = 0.32, spread = 0.2): THREE.BufferGeometry => {
+  const rng = mulberry32(7717);
+  const pos: number[] = [];
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2 + rng() * 0.5;
+    const lean = spread * (0.35 + rng() * 0.85);
+    const h = height * (0.65 + rng() * 0.45);
+    const bw = 0.018 + rng() * 0.01;
+    const dx = Math.cos(a);
+    const dz = Math.sin(a);
+    const px = -dz;
+    const pz = dx;
+    const bx = dx * 0.02;
+    const bz = dz * 0.02;
+    const tx = dx * lean;
+    const tz = dz * lean;
+    const bl = [bx + px * bw, 0, bz + pz * bw];
+    const br = [bx - px * bw, 0, bz - pz * bw];
+    const tl = [tx - px * bw * 0.15, h, tz - pz * bw * 0.15];
+    const tr = [tx + px * bw * 0.15, h, tz + pz * bw * 0.15];
+    pos.push(...bl, ...br, ...tr, ...bl, ...tr, ...tl);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 };
 
 // Warm window pane (emissive with soft halo) shared by town/porch props.

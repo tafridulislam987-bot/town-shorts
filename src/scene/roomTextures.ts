@@ -357,46 +357,176 @@ export const makeFramedArtTexture = (kind = 0): THREE.CanvasTexture => {
   return finish(canvas, false);
 };
 
-// Sepia framed photo of Jett and Grandpa for the bedroom beat.
+// Soft radial ring (dust shockwave / floor ripple): transparent centre, bright
+// thin band, then a long fade to zero.
+export const makeRingAlphaTexture = (): THREE.CanvasTexture => {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  ctx.clearRect(0, 0, 256, 256);
+  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 126);
+  g.addColorStop(0.0, "rgba(255,255,255,0)");
+  g.addColorStop(0.58, "rgba(255,255,255,0)");
+  g.addColorStop(0.74, "rgba(255,255,255,0.5)");
+  g.addColorStop(0.84, "rgba(255,255,255,0.82)");
+  g.addColorStop(0.93, "rgba(255,255,255,0.22)");
+  g.addColorStop(1.0, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return finish(canvas, false);
+};
+
+// Stylised portrait illustration of Jett (right, blue jacket, dark hair) and
+// Grandpa (left, cap, glasses, flannel) in a warm sepia photo.
 export const makePhotoTexture = (): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(256, 320);
-  const g = ctx.createLinearGradient(0, 0, 0, 320);
-  g.addColorStop(0, "#E9D9B8");
-  g.addColorStop(1, "#B89A6E");
-  ctx.fillStyle = g;
+  // Warm dusk backdrop with a soft sun disc.
+  const sky = ctx.createLinearGradient(0, 0, 0, 320);
+  sky.addColorStop(0, "#F0DCB4");
+  sky.addColorStop(0.55, "#D8B482");
+  sky.addColorStop(1, "#8A6C48");
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 256, 320);
-  ctx.fillStyle = "#6E5A3E";
-  ctx.fillRect(0, 220, 256, 100);
-  // Grandpa (tall, cap) and Jett (small).
-  const person = (x: number, h: number, body: string, skin: string, cap?: string) => {
-    ctx.fillStyle = body;
-    ctx.fillRect(x - 26, 220 - h * 0.55, 52, h * 0.55);
+  const sun = ctx.createRadialGradient(190, 70, 4, 190, 70, 70);
+  sun.addColorStop(0, "rgba(255,244,214,0.95)");
+  sun.addColorStop(0.4, "rgba(255,224,168,0.5)");
+  sun.addColorStop(1, "rgba(255,214,150,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(110, 0, 146, 150);
+  // Lawn + distant fence line.
+  ctx.fillStyle = "#7A6A44";
+  ctx.beginPath();
+  ctx.moveTo(0, 232);
+  ctx.quadraticCurveTo(128, 214, 256, 236);
+  ctx.lineTo(256, 320);
+  ctx.lineTo(0, 320);
+  ctx.fill();
+  ctx.fillStyle = "#9A8656";
+  for (let x = 8; x < 256; x += 22) ctx.fillRect(x, 208, 5, 20);
+  ctx.fillRect(0, 214, 256, 4);
+
+  // Rounded Roblox-style bust: head, hair/cap, face, tinted shoulders.
+  const bust = (
+    cx: number,
+    headY: number,
+    headR: number,
+    skin: string,
+    shirt: string,
+    shirtDark: string,
+    hair: string,
+    opts: { glasses?: boolean; cap?: boolean; scarf?: boolean } = {},
+  ) => {
+    // shoulders / torso
+    const sw = headR * 2.5;
+    const sy = headY + headR * 0.98;
+    ctx.fillStyle = shirt;
+    ctx.beginPath();
+    ctx.roundRect(cx - sw / 2, sy, sw, 74, 12);
+    ctx.fill();
+    ctx.fillStyle = shirtDark;
+    ctx.fillRect(cx - sw / 2 + 8, sy + 6, 10, 64);
+    ctx.fillRect(cx + sw / 2 - 18, sy + 6, 10, 64);
+    // neck
     ctx.fillStyle = skin;
+    ctx.fillRect(cx - headR * 0.34, headY + headR * 0.72, headR * 0.68, headR * 0.4);
+    // head
+    const hg = ctx.createLinearGradient(cx - headR, headY - headR, cx + headR, headY + headR);
+    hg.addColorStop(0, skin);
+    hg.addColorStop(1, "#B98E62");
+    ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.arc(x, 220 - h * 0.62, 22, 0, Math.PI * 2);
+    ctx.roundRect(cx - headR, headY - headR, headR * 2, headR * 2.06, headR * 0.38);
     ctx.fill();
-    if (cap) {
-      ctx.fillStyle = cap;
+    // hair or cap
+    ctx.fillStyle = hair;
+    if (opts.cap) {
       ctx.beginPath();
-      ctx.arc(x, 220 - h * 0.68, 23, Math.PI, Math.PI * 2);
+      ctx.roundRect(cx - headR * 1.06, headY - headR * 1.16, headR * 2.12, headR * 0.62, 10);
       ctx.fill();
-      ctx.fillRect(x - 4, 220 - h * 0.7, 38, 8);
+      ctx.beginPath();
+      ctx.ellipse(cx + headR * 0.72, headY - headR * 0.56, headR * 0.86, headR * 0.2, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      ctx.fillRect(cx - headR * 0.9, headY - headR * 1.02, headR * 1.8, 5);
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(cx - headR * 1.02, headY - headR * 1.14, headR * 2.04, headR * 0.72, 12);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(cx - headR * 1.02, headY - headR * 0.62, headR * 0.3, headR * 0.62, 8);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(cx + headR * 0.72, headY - headR * 0.62, headR * 0.3, headR * 0.62, 8);
+      ctx.fill();
     }
-    ctx.fillStyle = "#2A1C12";
-    ctx.beginPath();
-    ctx.arc(x - 8, 220 - h * 0.62, 2.6, 0, Math.PI * 2);
-    ctx.arc(x + 8, 220 - h * 0.62, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#2A1C12";
+    // eyes with catchlights
+    const ey = headY + headR * 0.08;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = "#2A1E14";
+      ctx.beginPath();
+      ctx.ellipse(cx + side * headR * 0.38, ey, headR * 0.115, headR * 0.17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFF8EA";
+      ctx.beginPath();
+      ctx.arc(cx + side * headR * 0.38 - 1.5, ey - headR * 0.06, headR * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (opts.glasses) {
+      ctx.strokeStyle = "#C99A3D";
+      ctx.lineWidth = 2.4;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(cx + side * headR * 0.38, ey + 1, headR * 0.24, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx - headR * 0.14, ey + 1);
+      ctx.lineTo(cx + headR * 0.14, ey + 1);
+      ctx.stroke();
+    }
+    // brows + smile
+    ctx.strokeStyle = opts.glasses ? "#E8E0D0" : "#3A2A1C";
+    ctx.lineWidth = opts.glasses ? 3.4 : 2.4;
+    ctx.lineCap = "round";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * headR * 0.56, ey - headR * 0.32);
+      ctx.quadraticCurveTo(cx + side * headR * 0.38, ey - headR * 0.4, cx + side * headR * 0.2, ey - headR * 0.32);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#3A2216";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(x, 220 - h * 0.55, 9, 0.2, Math.PI - 0.2);
+    ctx.arc(cx, headY + headR * 0.42, headR * 0.34, 0.22, Math.PI - 0.22);
     ctx.stroke();
+    if (opts.scarf) {
+      ctx.fillStyle = "#C24A3C";
+      ctx.beginPath();
+      ctx.roundRect(cx - headR * 0.52, sy - 2, headR * 1.04, 13, 6);
+      ctx.fill();
+    }
   };
-  person(96, 150, "#5A6B4A", "#D8B48E", "#4A3A28");
-  person(176, 108, "#3A5E92", "#E2BE98");
-  ctx.strokeStyle = "#F2E8D2";
-  ctx.lineWidth = 12;
-  ctx.strokeRect(6, 6, 244, 308);
+
+  // Grandpa (left, tall) and Jett (right, small, leaning in).
+  bust(80, 128, 34, "#D8B48E", "#7A4A3A", "#5A3228", "#EDE6DB", { glasses: true, cap: true });
+  bust(172, 168, 27, "#E4C29C", "#3A5E92", "#2A4670", "#3A2A1E", { scarf: true });
+  // Grandpa's hand resting on Jett's shoulder.
+  ctx.fillStyle = "#D8B48E";
+  ctx.beginPath();
+  ctx.ellipse(136, 226, 15, 10, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // Soft sepia wash + vignette + white photo border.
+  const tint = ctx.createLinearGradient(0, 0, 0, 320);
+  tint.addColorStop(0, "rgba(255,224,170,0.16)");
+  tint.addColorStop(0.6, "rgba(255,200,130,0.04)");
+  tint.addColorStop(1, "rgba(60,36,16,0.28)");
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, 256, 320);
+  const vig = ctx.createRadialGradient(128, 150, 70, 128, 160, 200);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(40,24,10,0.42)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, 256, 320);
+  ctx.strokeStyle = "#F4EAD2";
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 242, 306);
   return finish(canvas, false);
 };

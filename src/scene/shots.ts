@@ -111,7 +111,7 @@ const SHOT_SPECS: ShotSpec[] = [
 
   // ---------------- Line 7: My name is Jett. I'm eleven... grandpa passed away in his sleep.
   { id: "bed_sad", scene: "bedroom", beat: "bed_sad", name: "Jett sad in bed holding framed photo", framing: "MS", line: 7, at: 0, from: [1.05, 1.42, 1.1], to: [0.85, 1.32, 0.6], look: [-0.6, 1.1, -1.75], fov: 38, expression: "sad", headY: 1.496 },
-  { id: "bed_sad_cu", scene: "bedroom", beat: "bed_sad_cu", name: "Jett sad close-up", framing: "CU", line: 7, at: 0.36, from: [0.15, 1.52, 0.15], to: [0.0, 1.47, -0.2], look: [-0.75, 1.4, -1.55], fov: 30, expression: "sad", headY: 1.496 },
+  { id: "bed_sad_cu", scene: "bedroom", beat: "bed_sad_cu", name: "OTS past the framed photo at Jett's face", framing: "MS", line: 7, at: 0.36, from: [-0.15, 1.42, 0.05], to: [-0.3, 1.35, -0.25], look: [-0.82, 1.34, -1.72], fov: 34, expression: "sad", headY: 1.496 },
   { id: "photo_detail", scene: "bedroom", beat: "photo", name: "Framed photo of Jett and Grandpa", framing: "DETAIL", line: 7, at: 0.68, from: [-0.28, 1.16, 0.4], to: [-0.33, 1.13, 0.25], look: [-0.75, 1.1, -1.3], fov: 20, expression: "sad" },
 
   // ---------------- Line 8: For the first three nights, the house felt weirdly familiar.
@@ -119,17 +119,17 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "bed_familiar", scene: "bedroom", beat: "bed_familiar", name: "Jett tucked under raised blanket, soft smile", framing: "MS", line: 8, at: 0.5, from: [0.1, 1.32, 0.75], to: [-0.05, 1.26, 0.35], look: [-0.75, 1.12, -1.6], fov: 38, expression: "soft_smile", headY: 1.496 },
 
   // ---------------- Line 9: At midnight... heavy thump... walk down hallway... pause outside my door
-  { id: "blanket_listen", scene: "bedroom", beat: "bed_listen", name: "Jett listening under blanket", framing: "MS", line: 9, at: 0, from: [0.2, 1.3, 0.5], to: [0.05, 1.24, 0.15], look: [-0.75, 1.16, -1.6], fov: 38, expression: "worried", headY: 1.496 },
+  { id: "blanket_listen", scene: "bedroom", beat: "bed_listen", name: "Jett listening from the window side of the bed", framing: "MS", line: 9, at: 0, from: [-1.6, 1.38, 0.3], to: [-1.45, 1.3, 0.0], look: [-0.65, 1.26, -1.58], fov: 36, expression: "worried", headY: 1.496 },
   { id: "door_walk", scene: "bedroom", beat: "door_pass", name: "Boot prints pass the doorway", framing: "MS", line: 9, at: 0.35, from: [0.15, 1.35, 0.9], to: [0.0, 1.28, 0.5], look: [1.65, 1.0, -1.0], fov: 40, expression: "worried" },
   { id: "floor_pause", scene: "bedroom", beat: "door_pause", name: "Prints stall under the door crack", framing: "DETAIL", line: 9, at: 0.7, from: [0.1, 0.38, 1.5], to: [0.1, 0.32, 1.0], look: [2.25, 0.1, -0.9], fov: 30, expression: "worried" },
 
   // ---------------- Line 10: I wasn't even scared. I just lay under my blanket and smiled in the dark.
   { id: "bed_smile", scene: "bedroom", beat: "bed_smile", name: "Jett tucked under folded blanket, smiling", framing: "CU", line: 10, at: 0, from: [0.15, 1.52, 0.35], to: [0.0, 1.47, 0.0], look: [-0.75, 1.4, -1.55], fov: 30, expression: "smile", headY: 1.496 },
-  { id: "room_wide", scene: "bedroom", beat: "room_wide", name: "Bedroom wide, moonlit window", framing: "WS", line: 10, at: 0.5, from: [1.2, 1.95, 1.95], to: [0.8, 1.75, 1.3], look: [-0.6, 1.05, -1.5], fov: 40, expression: "soft_smile", headY: 1.496 },
+  { id: "room_wide", scene: "bedroom", beat: "room_wide", name: "Wide bedroom: bed, nightstand, warm lamp and closed door", framing: "WS", line: 10, at: 0.5, from: [1.9, 2.0, 3.6], to: [1.7, 1.88, 3.1], look: [0.65, 0.9, -1.5], fov: 64, expression: "soft_smile", headY: 1.496 },
 
   // ---------------- Line 11: Then on Day Five, the footsteps didn't pause outside my door.
   { id: "hall_peek", scene: "bedroom", beat: "door_pass_fast", name: "Prints keep walking past the door", framing: "MS", line: 11, at: 0, from: [1.5, 1.15, 0.5], to: [1.3, 1.02, 0.15], look: [2.0, 0.55, -1.2], fov: 40, expression: "worried" },
-  { id: "worried_cu", scene: "bedroom", beat: "bed_worried_cu", name: "Jett worried close-up", framing: "CU", line: 11, at: 0.5, from: [0.1, 1.52, 0.55], to: [-0.05, 1.47, 0.2], look: [-0.75, 1.4, -1.55], fov: 30, expression: "worried", headY: 1.496 },
+  { id: "worried_cu", scene: "bedroom", beat: "bed_worried_cu", name: "Jett side profile against the moonlit window", framing: "MS", line: 11, at: 0.5, from: [0.6, 1.5, -0.55], to: [0.5, 1.44, -0.85], look: [-1.3, 1.36, -1.95], fov: 32, expression: "worried", headY: 1.496 },
 
   // ---------------- Line 12: The brass knob turned slowly. The door creaked open.
   { id: "doorknob_turn", scene: "doorknob", beat: "doorknob", name: "Framed brass doorknob turns", framing: "DETAIL", line: 12, at: 0, from: [0.45, 1.28, 1.95], to: [0.3, 1.2, 1.72], look: [0.02, 1.05, 0.0], fov: 50, expression: "worried", allowClose: true },
@@ -143,7 +143,7 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "shocked_cu", scene: "bedroom", beat: "bed_shocked", name: "Jett shocked close-up", framing: "CU", line: 14, at: 0, from: [0.2, 1.58, 0.25], to: [0.05, 1.5, -0.1], look: [-0.75, 1.4, -1.55], fov: 30, expression: "shocked", headY: 1.496 },
 
   // ---------------- Line 15: I pulled the blanket up to my chin and stared at the empty air beside my pillow.
-  { id: "blanket_cu", scene: "bedroom", beat: "blanket_up", name: "Jett pulls blanket to chin", framing: "CU", line: 15, at: 0, from: [0.2, 1.5, 0.35], to: [0.05, 1.46, 0.0], look: [-0.75, 1.38, -1.55], fov: 30, expression: "scared", headY: 1.496 },
+  { id: "blanket_cu", scene: "bedroom", beat: "blanket_up", name: "Jett pulls the blanket up at a low side angle", framing: "MS", line: 15, at: 0, from: [0.55, 1.18, 1.1], to: [0.35, 1.1, 0.7], look: [-0.72, 1.12, -1.55], fov: 38, expression: "scared", headY: 1.496 },
   { id: "bedside_air", scene: "bedroom", beat: "empty_air", name: "Staring at the empty air beside the pillow", framing: "MS", line: 15, at: 0.5, from: [0.75, 1.32, 0.45], to: [0.55, 1.24, 0.0], look: [-0.05, 1.22, -1.75], fov: 40, expression: "dread", headY: 1.496 },
 
   // ---------------- Line 16: The footsteps stopped right next to my mattress, the floorboards groaning...
@@ -158,7 +158,7 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "topdown_wide", scene: "bedroom", beat: "topdown_wide", name: "High 3/4: prints point at open doorway", framing: "MS", line: 18, at: 0.5, from: [1.05, 2.6, 0.65], to: [0.85, 2.3, 0.25], look: [0.6, 0.3, -1.0], fov: 38, expression: "shocked" },
 
   // ---------------- Line 19: That's when I heard it.
-  { id: "listen_cu", scene: "bedroom", beat: "bed_listen_cu", name: "Jett listening, frozen close-up", framing: "CU", line: 19, at: 0, from: [0.15, 1.54, 0.5], to: [0.0, 1.48, 0.15], look: [-0.75, 1.4, -1.55], fov: 30, expression: "dread", headY: 1.496 },
+  { id: "listen_cu", scene: "bedroom", beat: "bed_listen_cu", name: "Jett frozen, seen from the doorway side", framing: "MS", line: 19, at: 0, from: [1.45, 1.42, 0.45], to: [1.2, 1.34, 0.1], look: [-0.62, 1.3, -1.45], fov: 38, expression: "dread", headY: 1.496 },
 
   // ---------------- Line 20: Squelch.
   { id: "squelch_print", scene: "hallway_wet", beat: "wet_close", name: "Glossy wet bare print close-up", framing: "DETAIL", line: 20, at: 0, from: [0.8, 0.5, -1.0], to: [0.75, 0.42, -1.35], look: [-0.08, 0.06, -2.55], fov: 22, expression: "shocked" },
@@ -205,8 +205,8 @@ const SHOT_SPECS: ShotSpec[] = [
   // ---------------- Line 31: next morning... unlock the porch... one last boot print pressed into wet concrete, turned away from our door, watching the street.
   { id: "porch_jett_grounded", scene: "porch_morning", beat: "porch_ms", name: "Jett grounded on sunlit concrete porch", framing: "MS", line: 31, at: 0, from: [0.95, 1.34, 4.4], to: [0.65, 1.24, 3.6], look: [-0.1, 1.06, 0.6], fov: 38, expression: "soft_smile", headY: 1.536 },
   { id: "porch_jett_smile", scene: "porch_morning", beat: "porch_cu", name: "Jett soft smile looking at the street", framing: "CU", line: 31, at: 0.28, from: [0.5, 1.52, 2.8], to: [0.35, 1.48, 2.35], look: [-0.15, 1.42, 0.75], fov: 30, expression: "smile", headY: 1.536 },
-  { id: "porch_boot_print", scene: "porch_morning", beat: "porch_print", name: "One muddy boot print, toe toward the street", framing: "DETAIL", line: 31, at: 0.54, from: [-0.95, 0.85, 3.4], to: [-0.85, 0.7, 2.95], look: [0.25, 0.1, 1.55], fov: 24, expression: "soft_smile" },
-  { id: "porch_wide", scene: "porch_morning", beat: "porch_wide", name: "Wide porch, print and sunlit street", framing: "WS", line: 31, at: 0.8, from: [2.35, 1.7, 5.6], to: [2.05, 1.8, 6.6], look: [0, 0.95, 0.9], fov: 40, expression: "soft_smile", headY: 1.536 },
+  { id: "porch_boot_print", scene: "porch_morning", beat: "porch_print", name: "Behind Jett: muddy print and sunlit street past the railing", framing: "MS", line: 31, at: 0.62, from: [-0.6, 1.62, -1.45], to: [-0.5, 1.54, -1.25], look: [0.0, 0.5, 6.5], fov: 46, expression: "soft_smile" },
+  { id: "porch_wide", scene: "porch_morning", beat: "porch_wide", name: "Wide porch, print and sunlit street", framing: "WS", line: 31, at: 0.84, from: [2.35, 1.7, 5.6], to: [2.05, 1.8, 6.6], look: [0, 0.95, 0.9], fov: 40, expression: "soft_smile", headY: 1.536 },
 
   // ---------------- Line 32: Even after he was gone, he stayed past midnight just to make sure nothing followed me home.
   { id: "porch_final", scene: "porch_morning", beat: "porch_final", name: "Final golden wide of porch and street", framing: "WS", line: 32, at: 0, from: [-1.9, 2.25, 7.6], to: [-1.6, 2.65, 8.9], look: [0.2, 1.05, 0.1], fov: 42, expression: "smile", headY: 1.536 },
@@ -387,14 +387,14 @@ export const PREVIEW_STILLS: Array<{ shotId: string; at: number }> = [
   { shotId: "vance_angry_cu", at: 0.5 },
   { shotId: "yard_snapped_broom", at: 0.5 },
   { shotId: "window_snow_wide", at: 0.5 },
-  { shotId: "bed_sad", at: 0.5 },
+  { shotId: "room_wide", at: 0.5 },
   { shotId: "bed_smile", at: 0.5 },
   { shotId: "doorknob_turn", at: 0.55 },
   { shotId: "topdown_prints_2", at: 0.55 },
   { shotId: "wet_hall_ms", at: 0.6 },
   { shotId: "gust_curtains", at: 0.55 },
   { shotId: "morning_hall_wide", at: 0.4 },
-  { shotId: "porch_wide", at: 0.5 },
+  { shotId: "porch_boot_print", at: 0.5 },
 ];
 
 export function getPreviewFrame(entry: { shotId: string; at: number }): { shot: Shot; frame: number } {

@@ -270,28 +270,41 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
   };
 };
 
-// Broom built in model units (hand at the origin): handle up to shoulder height,
-// flared straw bristles that rest on the floor when the arm hangs at ~0.5 rad.
+// Broom built in model units (hand at the origin) as ONE connected group:
+// the handle runs into the binding collar, and the collar runs into the straw
+// head, so there is never a gap or a floating piece.
 const makeBroom = (): THREE.Group => {
   const g = new THREE.Group();
   g.name = "Wizard_Broom";
   const wood = new THREE.MeshStandardMaterial({ color: "#7A4A2C", roughness: 0.78 });
   const straw = new THREE.MeshStandardMaterial({ color: "#D8B25C", roughness: 0.92 });
   const rope = new THREE.MeshStandardMaterial({ color: "#3A2A1A", roughness: 0.85 });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.4, 8), wood);
-  handle.position.y = 0.28;
+  const iron = new THREE.MeshStandardMaterial({ color: "#5A5E66", roughness: 0.5, metalness: 0.5 });
+  // Handle: -1.28 .. +1.48 (overlaps the collar below and the hand at y = 0).
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.76, 10), wood);
+  handle.position.y = 0.1;
   handle.castShadow = true;
   g.add(handle);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), wood);
   cap.position.y = 1.48;
   g.add(cap);
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.3, 10), rope);
-  collar.position.y = -1.5;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.28, 10), iron);
+  grip.position.y = 0.0;
+  g.add(grip);
+  // Binding collar: -1.5 .. -1.18 (wraps the handle bottom).
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.23, 0.34, 12), rope);
+  collar.position.y = -1.34;
+  collar.castShadow = true;
   g.add(collar);
-  const bristles = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.54, 0.68, 12), straw);
-  bristles.position.y = -1.86;
+  // Straw head: -2.06 .. -1.36 (top sits inside the collar).
+  const bristles = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.54, 0.7, 14), straw);
+  bristles.position.y = -1.71;
   bristles.castShadow = true;
   g.add(bristles);
+  // Second rope tie at the head keeps the bundle reading as one solid broom.
+  const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.26, 0.12, 12), rope);
+  tie.position.y = -1.58;
+  g.add(tie);
   return g;
 };
 
