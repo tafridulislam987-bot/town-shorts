@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { FPS } from "../styleConfig";
 import type { Shot } from "./shots";
 import { Baseboard, DoorFrame, DressedCharacter, FramedArt, RESIDENT_DEF, SwitchPlate } from "./actors";
-import { BareFoot, BootPrint, BranchTree, ContactShadow, Drift, Glow, LightShaft, WindowPane, type V3 } from "./world";
+import { BareFoot, BootPrint, BranchTree, ContactShadow, Glow, LightShaft, WindowPane, type V3 } from "./world";
 import {
   makeConcreteTexture,
   makePlasterTexture,
@@ -22,12 +22,11 @@ const CEIL = 2.9;
 // ===========================================================================
 // hallway_intro — dark night hallway, glowing amber prints on a runner rug
 // ===========================================================================
-export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) => {
+export const HallwayIntro: React.FC<SceneProps> = ({ shot, progress }) => {
   const floorTex = useMemo(() => makeWoodPlankTexture("#3A2418", "#20130C", "#5C3A24"), []);
   const wallTex = useMemo(() => makePlasterTexture("#1C2742", "#2C3A5E"), []);
-  const printZ = [1.75, 1.1, 0.45, -0.2, -0.85, -1.5, -2.15, -2.8, -3.4];
+  const printZ = [1.75, 1.13, 0.51, -0.11, -0.73, -1.35, -1.97, -2.59, -3.21];
   const reveal = shot.beat === "hall_low" ? Math.floor(progress * printZ.length) + 2 : printZ.length;
-  const dustOn = shot.beat !== "hall_wide";
   return (
     <group>
       <color attach="background" args={["#080D1E"]} />
@@ -104,21 +103,19 @@ export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) =>
         return (
           <BootPrint
             key={i}
-            position={[i % 2 === 0 ? -0.16 : 0.16, 0.03, z]}
+            position={[i % 2 === 0 ? -0.11 : 0.11, 0.03, z]}
             rotationY={Math.PI + (i % 2 === 0 ? 0.07 : -0.06)}
-            scale={0.82}
+            scale={1.0}
             side={i % 2 === 0 ? "L" : "R"}
             color="#3A1E08"
-            emissive="#FF9A3C"
-            emissiveIntensity={last ? 1.1 : 0.75}
+            emissive="#FFB347"
+            emissiveIntensity={last ? 1.4 : 1.05}
             glow
             opacity={i > reveal - 2 && shot.beat === "hall_low" ? 0.75 : 1 - i * 0.05}
           />
         );
       })}
       <pointLight position={[0, 0.7, -1.2]} color="#FFAE58" intensity={2.1} distance={10} decay={2} />
-      {dustOn && <Drift frame={frame} center={[0, 0, -1.4]} area={[2.2, 0, 5.5]} yRange={[0.15, 2.2]} count={14} seed={31} fall={0.08} sway={0.25} size={0.045} color="#FFC27A" opacity={0.55} additive />}
-      <Drift frame={frame} center={[0, 0, -0.5]} area={[2.4, 0, 3.5]} yRange={[0.2, 1.6]} count={8} seed={77} fall={-0.06} sway={0.3} size={0.07} color="#E8A24A" opacity={0.6} />
     </group>
   );
 };
@@ -126,14 +123,15 @@ export const HallwayIntro: React.FC<SceneProps> = ({ frame, shot, progress }) =>
 // ===========================================================================
 // kitchen_fridge — enclosed kitchen, fridge swings open, warm spill on prints
 // ===========================================================================
-export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) => {
+export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
   const floorTex = useMemo(() => makeTileTexture("#C9C2B2", "#B0A793", "#6E695E"), []);
   const wallTex = useMemo(() => makePlasterTexture("#2A3550", "#3A4868"), []);
   const backsplashTex = useMemo(() => makeTileTexture("#D8D2C4", "#C4BCAA", "#8A8478"), []);
   const printsClose = shot.beat === "kitchen_prints";
   // Door swings open right on "Opening the fridge" and stays open for the print beat.
   const easeOut = 1 - Math.pow(1 - Math.min(1, progress * 1.15), 2.2);
-  const doorAngle = printsClose ? 1.42 : 0.06 + easeOut * 1.36;
+  // Door swings open to -38 degrees (0.66 rad) and spills warm interior light.
+  const doorAngle = printsClose ? 0.66 : easeOut * 0.66;
   const spill = printsClose ? 1 : Math.min(1, 0.25 + easeOut * 0.95);
   return (
     <group>
@@ -358,9 +356,8 @@ export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) =
       <LightShaft from={[-0.85, 1.35, -1.75]} to={[-0.42, 0.02, -0.8]} radius={0.9} color="#FFD9A0" opacity={0.055 * spill} />
       <Glow position={[-0.4, 0.03, -0.85]} size={[2.3, 2.0]} rgb="255,196,120" opacity={0.3 * spill} rotation={[-Math.PI / 2, 0, 0]} />
       {/* two sculpted boot prints in the fridge spill, toes toward the fridge */}
-      <BootPrint position={[-0.55, 0.02, -0.95]} rotationY={Math.PI - 0.08} scale={1.05} side="L" color="#3A2412" emissive="#FF9A3C" emissiveIntensity={0.42 + spill * 0.28} glow />
-      <BootPrint position={[-0.2, 0.02, -0.74]} rotationY={Math.PI + 0.1} scale={1.05} side="R" color="#3A2412" emissive="#FF9A3C" emissiveIntensity={0.42 + spill * 0.28} glow />
-      {printsClose && <Drift frame={frame} center={[-0.4, 0.1, -0.8]} area={[1.2, 0, 0.8]} yRange={[0.05, 1.0]} count={10} seed={12} fall={0.05} sway={0.2} size={0.04} color="#FFD9A0" opacity={0.6} additive />}
+      <BootPrint position={[-0.55, 0.02, -0.95]} rotationY={Math.PI - 0.08} scale={1.0} side="L" color="#3A2412" emissive="#FFB347" emissiveIntensity={0.7 + spill * 0.6} glow />
+      <BootPrint position={[-0.2, 0.02, -0.74]} rotationY={Math.PI + 0.1} scale={1.0} side="R" color="#3A2412" emissive="#FFB347" emissiveIntensity={0.7 + spill * 0.6} glow />
       <ContactShadow position={[-0.95, 0.006, -1.95]} size={[1.4, 1.1]} opacity={0.55} />
       <ContactShadow position={[1.55, 0.006, -1.9]} size={[2.5, 1.1]} opacity={0.45} />
     </group>
@@ -370,7 +367,7 @@ export const KitchenFridge: React.FC<SceneProps> = ({ frame, shot, progress }) =
 // ===========================================================================
 // porch_night — bracketed lantern clicks on over the doormat and street
 // ===========================================================================
-export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
+export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
   const grassTex = useMemo(() => makeSplatGrassTexture("night"), []);
   const concreteTex = useMemo(() => makeConcreteTexture("#8A867C"), []);
   const woodTex = useMemo(() => makeWoodPlankTexture("#6A4A30", "#3A2418", "#8A6444"), []);
@@ -568,8 +565,8 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       <Glow position={[0.7, 0.212, -1.7]} size={[3.0, 2.2]} rgb="255,186,104" opacity={0.03 + lampK * 0.2} rotation={[-Math.PI / 2, 0, 0]} />
       <Glow position={[0.35, 0.11, 0.6]} size={[2.2, 1.1]} rgb="255,186,104" opacity={0.02 + lampK * 0.16} rotation={[-Math.PI / 2, 0, 0]} />
       {/* porch boot prints that light up with the lantern */}
-      <BootPrint position={[-0.2, 0.21, -1.28]} rotationY={Math.PI + 0.08} scale={0.9} side="L" color="#2A1A0E" emissive="#FF9A3C" emissiveIntensity={0.12 + printGlow * 0.7} glow={lampOn} />
-      <BootPrint position={[0.16, 0.21, -1.05]} rotationY={Math.PI - 0.08} scale={0.9} side="R" color="#2A1A0E" emissive="#FF9A3C" emissiveIntensity={0.12 + printGlow * 0.7} glow={lampOn} />
+      <BootPrint position={[-0.11, 0.21, -1.28]} rotationY={0.08} scale={1.0} side="L" color="#2A1A0E" emissive="#FFB347" emissiveIntensity={0.15 + printGlow * 1.15} glow={lampOn} />
+      <BootPrint position={[0.11, 0.21, -1.05]} rotationY={-0.08} scale={1.0} side="R" color="#2A1A0E" emissive="#FFB347" emissiveIntensity={0.15 + printGlow * 1.15} glow={lampOn} />
       {/* grass tufts along the path */}
       {Array.from({ length: 16 }).map((_, i) => {
         const side = i % 2 === 0 ? -1 : 1;
@@ -581,7 +578,6 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
           </mesh>
         );
       })}
-      <Drift frame={frame} center={[0, 0, 4]} area={[8, 0, 6]} yRange={[0.3, 3.0]} count={12} seed={14} fall={0.1} sway={0.5} size={0.07} color="#E8A24A" opacity={0.6} />
       {/* lighting: cool night key + soft warm practicals */}
       <hemisphereLight color="#4E68B8" groundColor="#2A2434" intensity={0.64} />
       <directionalLight position={[8, 14, -18]} color="#9FB6FF" intensity={0.95} />
@@ -682,22 +678,21 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
         return (
           <BootPrint
             key={i}
-            position={[i % 2 === 0 ? -0.16 : 0.16, 0.03, z]}
+            position={[i % 2 === 0 ? -0.11 : 0.11, 0.03, z]}
             rotationY={Math.PI + (i % 2 === 0 ? 0.07 : -0.06)}
-            scale={0.82}
+            scale={1.0}
             side={i % 2 === 0 ? "L" : "R"}
             color="#3A1E08"
-            emissive="#FF9A3C"
-            emissiveIntensity={0.8 * fade}
+            emissive="#FFB347"
+            emissiveIntensity={1.4 * fade}
             glow
             opacity={fade}
           />
         );
       })}
-      {/* nervous resident (scholar) pressed to the left wall, turned toward camera */}
-      <DressedCharacter def={RESIDENT_DEF} position={[-0.92, 0, -1.1]} rotationY={Math.PI / 2 - 0.35} frame={frame} expression={shot.expression} idle={0.35} />
-      <ContactShadow position={[-0.62, 0.005, -1.1]} size={[1.2, 1.5]} opacity={0.4} />
-      <Drift frame={frame} center={[0, 0, -2.4]} area={[2.2, 0, 4.5]} yRange={[0.2, 2.2]} count={12} seed={41} fall={0.06} sway={0.25} size={0.04} color="#FFC27A" opacity={0.3} additive />
+      {/* nervous neighbor pressed flat to the left wall, turned toward camera, empty hands (no book) */}
+      <DressedCharacter def={RESIDENT_DEF} position={[-0.92, 0, -0.88]} rotationY={Math.PI / 2 - 0.35} frame={frame} expression={shot.expression} idle={0.35} />
+      <ContactShadow position={[-0.72, 0.005, -0.88]} size={[0.8, 1.0]} opacity={0.4} />
       <pointLight position={[0, 0.8, -1.4]} color="#FFAE58" intensity={1.7} distance={10} decay={2} />
     </group>
   );
@@ -731,11 +726,10 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
   const grassTex = useMemo(() => makeSplatGrassTexture("night"), []);
   const concreteTex = useMemo(() => makeConcreteTexture("#6E6A62"), []);
   const woodTex = useMemo(() => makeWoodPlankTexture("#4A2E1C", "#2A1810", "#6A4630"), []);
-  const towelTex = useMemo(() => makePlasterTexture("#D8D0C0", "#C8BEA8"), []);
   const t = frame / FPS;
   const beat = shot.beat;
 
-  const prints: Array<WetPrintDef & { opacity: number; dy?: number; pulse?: number }> = [];
+  const prints: Array<WetPrintDef & { opacity: number; dy?: number; pulse?: number; smear?: boolean }> = [];
   if (beat === "wet_close") {
     WET_PATH.slice(8, 12).forEach((w) => prints.push({ ...w, opacity: 1 }));
     prints[3] = { ...prints[3], pulse: 1.03 + 0.045 * Math.sin(progress * Math.PI * 5) };
@@ -751,7 +745,9 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
   } else if (beat === "stairs") {
     WET_PATH.slice(9, 14).forEach((w) => prints.push({ ...w, opacity: 0.95 }));
   } else if (beat === "stomp" || beat === "stomp_after") {
-    WET_PATH.slice(9, 12).forEach((w) => prints.push({ ...w, opacity: 0.9 }));
+    // icy wet pair creeping toward the bedroom doorway; amber boots stop them nose-to-nose
+    prints.push({ p: [0.12, 0.014, -2.86], rot: 2.55, side: "L", scale: 1.0, opacity: 0.94 });
+    prints.push({ p: [0.38, 0.014, -3.05], rot: 2.45, side: "R", scale: 1.0, opacity: 0.94 });
   } else if (beat === "wet_halted") {
     WET_PATH.slice(8, 14).forEach((w) => prints.push({ ...w, opacity: 1 }));
   } else if (beat === "retreat_hall") {
@@ -763,16 +759,18 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       if (fade > 0.02) prints.push({ ...w, p, opacity: fade * (i > 8 ? 1 : 0.8) });
     });
   } else if (beat === "retreat_stairs") {
-    // prints dragging down the steps toward the front door
-    const steps: WetPrintDef[] = [
-      { p: [-0.2, 0.006, -4.5], rot: Math.PI, side: "L", scale: 0.95 },
-      { p: [0.16, -0.144, -4.77], rot: Math.PI + 0.05, side: "R" as const, scale: 0.95 },
-      { p: [-0.18, -0.294, -5.04], rot: Math.PI - 0.05, side: "L" as const, scale: 0.95 },
-      { p: [0.14, -0.444, -5.31], rot: Math.PI + 0.06, side: "R" as const, scale: 0.95 },
-      { p: [-0.16, -0.594, -5.58], rot: Math.PI - 0.06, side: "L" as const, scale: 0.95 },
-      { p: [0.12, -0.744, -5.85], rot: Math.PI + 0.05, side: "R" as const, scale: 0.95 },
-      { p: [-0.14, -0.884, -6.35], rot: Math.PI, side: "L" as const, scale: 0.95 },
-      { p: [0.18, -0.884, -6.72], rot: Math.PI - 0.08, side: "R" as const, scale: 0.95 },
+    // prints stepping down the stairs: each print sits flat in the middle of one
+    // tread (tread centres z = -4.635 - 0.27*i) with no smear, so nothing overhangs
+    // a riser edge or flattens into the stair geometry
+    const steps: Array<WetPrintDef & { smear?: boolean }> = [
+      { p: [-0.18, -0.145, -4.635], rot: Math.PI, side: "L", scale: 1.0, smear: false },
+      { p: [0.14, -0.295, -4.905], rot: Math.PI + 0.05, side: "R", scale: 1.0, smear: false },
+      { p: [-0.16, -0.445, -5.175], rot: Math.PI - 0.05, side: "L", scale: 1.0, smear: false },
+      { p: [0.12, -0.595, -5.445], rot: Math.PI + 0.06, side: "R", scale: 1.0, smear: false },
+      { p: [-0.14, -0.745, -5.715], rot: Math.PI - 0.06, side: "L", scale: 1.0, smear: false },
+      { p: [0.12, -0.895, -5.985], rot: Math.PI + 0.05, side: "R", scale: 1.0, smear: false },
+      { p: [-0.14, -0.885, -6.45], rot: Math.PI, side: "L", scale: 1.0, smear: false },
+      { p: [0.18, -0.885, -6.75], rot: Math.PI - 0.08, side: "R", scale: 1.0, smear: false },
     ];
     const drop = Math.floor(progress * 2.2);
     steps.forEach((s, i) => {
@@ -780,12 +778,12 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
     });
   } else if (beat === "retreat_door") {
     const dz = -progress * 1.4;
-    const out: WetPrintDef[] = [
-      { p: [-0.18, -0.884, -6.4], rot: Math.PI, side: "L", scale: 0.95 },
-      { p: [0.16, -0.884, -6.76], rot: Math.PI - 0.05, side: "R" as const, scale: 0.95 },
-      { p: [-0.2, -0.9, -7.6], rot: Math.PI, side: "L" as const, scale: 0.95 },
-      { p: [0.18, -0.9, -8.3], rot: Math.PI + 0.05, side: "R" as const, scale: 0.95 },
-      { p: [-0.14, -0.9, -9.1], rot: Math.PI, side: "L" as const, scale: 0.95 },
+    const out: Array<WetPrintDef & { smear?: boolean }> = [
+      { p: [-0.18, -0.885, -6.4], rot: Math.PI, side: "L", scale: 1.0, smear: false },
+      { p: [0.16, -0.885, -6.76], rot: Math.PI - 0.05, side: "R", scale: 1.0, smear: false },
+      { p: [-0.2, -0.9, -7.6], rot: Math.PI, side: "L", scale: 1.0, smear: false },
+      { p: [0.18, -0.9, -8.3], rot: Math.PI + 0.05, side: "R", scale: 1.0, smear: false },
+      { p: [-0.14, -0.9, -9.1], rot: Math.PI, side: "L", scale: 1.0, smear: false },
     ];
     out.forEach((w, i) => {
       const z = w.p[2] + dz * (0.6 + i * 0.2);
@@ -798,8 +796,8 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
   const stomp = beat === "stomp" || beat === "stomp_after";
   const ringTex = useMemo(() => makeRingAlphaTexture(), []);
   const ringK = beat === "stomp" ? Math.min(1, progress * 1.7) : 1;
-  // Fast-fading dust shockwave: gone well before the cut.
-  const ringFade = beat === "stomp" ? Math.pow(Math.max(0, 1 - progress), 1.9) : 0;
+  // Expanding dust ring: radius 0.12 -> 0.95 m, opacity 0.72 -> 0.
+  const ringFade = beat === "stomp" ? 0.72 * Math.pow(Math.max(0, 1 - progress), 1.2) : 0;
 
   return (
     <group>
@@ -872,75 +870,34 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       <Glow position={[1.36, 1.1, -3.7]} size={[2.6, 1.4]} rgb="255,180,95" opacity={0.26} rotation={[0, -Math.PI / 2, 0]} />
       <pointLight position={[0.5, 1.3, -3.7]} color="#FFB45C" intensity={2.6} distance={10} decay={2} />
 
-      {/* LINEN CLOSET (recessed, left wall, z -2.45 .. -1.35) with ajar louvered door */}
+      {/* LINEN CLOSET: one clean flat paneled white door (0.80 m wide x 2.10 m high),
+          flush on the hall wall. No louver slats, no diagonal planks. */}
       <group>
-        <mesh position={[-1.4, 1.05, -1.9]}>
-          <boxGeometry args={[0.05, 2.1, 1.1]} />
-          <meshStandardMaterial color="#232C40" roughness={0.85} />
+        <mesh position={[-1.42, 1.05, -1.9]}>
+          <boxGeometry args={[0.05, 2.1, 0.8]} />
+          <meshStandardMaterial color="#E8E2D4" roughness={0.72} />
         </mesh>
-        {[2.12, 0.03].map((y) => (
-          <mesh key={y} position={[-1.16, y, -1.9]} castShadow>
-            <boxGeometry args={[0.1, 0.12, 1.24]} />
-            <meshStandardMaterial color="#D6CCB6" roughness={0.7} />
+        {[-2.35, -1.45].map((z) => (
+          <mesh key={z} position={[-1.385, 1.07, z]} castShadow>
+            <boxGeometry args={[0.07, 2.2, 0.08]} />
+            <meshStandardMaterial color="#F2ECE0" roughness={0.7} />
           </mesh>
         ))}
-        {[-2.47, -1.33].map((z) => (
-          <mesh key={z} position={[-1.16, 1.075, z]} castShadow>
-            <boxGeometry args={[0.1, 2.1, 0.11]} />
-            <meshStandardMaterial color="#D6CCB6" roughness={0.7} />
+        <mesh position={[-1.385, 2.17, -1.9]} castShadow>
+          <boxGeometry args={[0.07, 0.09, 0.98]} />
+          <meshStandardMaterial color="#F2ECE0" roughness={0.7} />
+        </mesh>
+        {[1.62, 0.72].map((y) => (
+          <mesh key={y} position={[-1.392, y, -1.9]}>
+            <boxGeometry args={[0.014, 0.6, 0.52]} />
+            <meshStandardMaterial color="#DCD6C8" roughness={0.75} />
           </mesh>
         ))}
-        {[0.5, 0.92, 1.34, 1.76].map((y) => (
-          <mesh key={y} position={[-1.25, y, -1.9]} castShadow>
-            <boxGeometry args={[0.3, 0.035, 1.06]} />
-            <meshStandardMaterial color="#8A7658" roughness={0.7} />
-          </mesh>
-        ))}
-        {/* folded linens: two stacks per shelf */}
-        {[0.5, 0.92, 1.34, 1.76].map((y, si) =>
-          [-2.22, -1.72].map((z, ti) => {
-            const colors = ["#A8C8B8", "#E0D4B8", "#C89A9A", "#8AA8C8", "#D8C8A0", "#B0C0D0", "#C8B0C8", "#D0D8C0"];
-            const c = colors[(si * 2 + ti) % colors.length];
-            return (
-              <group key={`${si}-${ti}`} position={[-1.25, y + 0.02, z]}>
-                {[0, 1, 2].map((k) => (
-                  <mesh key={k} position={[0, 0.05 + k * 0.095, 0]} castShadow>
-                    <boxGeometry args={[0.25, 0.085, 0.42 - k * 0.02]} />
-                    <meshStandardMaterial color={c} map={towelTex} roughness={0.92} />
-                  </mesh>
-                ))}
-              </group>
-            );
-          }),
-        )}
-        {/* louvered doors: one swung open into the hall, one nearly closed */}
-        <group position={[-1.12, 0, -2.46]} rotation={[0, 1.0, 0]}>
-          <mesh position={[0, 1.07, 0.27]} castShadow>
-            <boxGeometry args={[0.04, 2.06, 0.53]} />
-            <meshStandardMaterial color="#E2D8C2" roughness={0.7} />
-          </mesh>
-          {Array.from({ length: 7 }).map((_, k) => (
-            <mesh key={k} position={[0.03, 0.38 + k * 0.22, 0.27]} rotation={[0.5, 0, 0]}>
-              <boxGeometry args={[0.03, 0.13, 0.44]} />
-              <meshStandardMaterial color="#D2C8B0" roughness={0.7} />
-            </mesh>
-          ))}
-        </group>
-        <group position={[-1.12, 0, -1.34]} rotation={[0, -0.18, 0]}>
-          <mesh position={[0, 1.07, -0.27]} castShadow>
-            <boxGeometry args={[0.04, 2.06, 0.53]} />
-            <meshStandardMaterial color="#E2D8C2" roughness={0.7} />
-          </mesh>
-          {Array.from({ length: 7 }).map((_, k) => (
-            <mesh key={k} position={[0.03, 0.38 + k * 0.22, -0.27]} rotation={[-0.5, 0, 0]}>
-              <boxGeometry args={[0.03, 0.13, 0.44]} />
-              <meshStandardMaterial color="#D2C8B0" roughness={0.7} />
-            </mesh>
-          ))}
-        </group>
-        <pointLight position={[-0.35, 1.7, -1.9]} color="#FFD9A6" intensity={1.1} distance={5} decay={2} />
-        <Glow position={[-1.1, 1.75, -1.9]} size={[1.8, 2.2]} rgb="255,200,130" opacity={0.2} rotation={[0, Math.PI / 2, 0]} />
-        <ContactShadow position={[-1.0, 0.006, -1.9]} size={[0.9, 1.6]} opacity={0.5} />
+        <mesh position={[-1.37, 1.02, -1.6]}>
+          <sphereGeometry args={[0.03, 14, 10]} />
+          <meshStandardMaterial color="#D8AB4E" metalness={0.82} roughness={0.3} emissive="#2A1E08" emissiveIntensity={0.25} />
+        </mesh>
+        <Glow position={[-1.34, 1.95, -1.9]} size={[1.5, 2.0]} rgb="255,200,130" opacity={0.14} rotation={[0, Math.PI / 2, 0]} />
       </group>
 
       {/* framed art + switch near the doorway */}
@@ -993,9 +950,9 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         <sphereGeometry args={[0.17, 12, 10]} />
         <meshBasicMaterial color="#FFD899" toneMapped={false} />
       </mesh>
-      <Glow position={[-2.4, 2.55, -12.2]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.3} />
-      <pointLight position={[-2.4, 2.4, -12.0]} color="#FFC27A" intensity={2.3} distance={14} decay={2} />
-      <pointLight position={[0, 0.9, -8.0]} color="#7FA0D8" intensity={1.3} distance={12} decay={2} />
+      <Glow position={[-2.4, 2.55, -12.2]} size={[3.4, 3.4]} rgb="255,196,120" opacity={0.18} />
+      <pointLight position={[-2.4, 2.4, -12.0]} color="#FFC27A" intensity={0.8} distance={14} decay={2} />
+      <pointLight position={[0, 0.9, -8.0]} color="#7FA0D8" intensity={0.45} distance={12} decay={2} />
       {/* drifting mist in the yard and on the stairs */}
       {[[-9.0, 0.06], [-10.6, 0.05], [-12.2, 0.04]].map(([z, op], i) => (
         <mesh key={i} position={[Math.sin(t * 0.5 + i) * 0.8, -0.1 + i * 0.25, z]}>
@@ -1007,8 +964,8 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       {/* sculpted glossy wet bare prints */}
       {prints.map((w, i) => (
         <React.Fragment key={i}>
-          <BareFoot position={w.p} rotationY={w.rot} scale={(w.pulse ?? 1) * w.scale} opacity={w.opacity} side={w.side} />
-          <ContactShadow position={[w.p[0], w.p[1] - 0.004, w.p[2]]} size={[0.34 * w.scale, 0.6 * w.scale]} opacity={0.3 * w.opacity} />
+          <BareFoot position={w.p} rotationY={w.rot} scale={(w.pulse ?? 1) * w.scale} opacity={w.opacity} side={w.side} smear={w.smear ?? true} />
+          <ContactShadow position={[w.p[0], w.p[1] - 0.004, w.p[2]]} size={[0.2 * w.scale, 0.42 * w.scale]} opacity={0.22 * w.opacity} />
         </React.Fragment>
       ))}
       {/* splashes/drips under the closest prints in the squelch beat */}
@@ -1020,22 +977,23 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
           </mesh>
         ))}
 
-      {/* STOMP: grandpa's boots land on the threshold with a dust ring burst */}
+      {/* STOMP: Grandpa's amber boots snap forward to the threshold, nose-to-nose with
+          the icy wet prints, with an expanding dust ring and floor shake */}
       {stomp && (
         <group>
-          <BootPrint position={[0.02, 0.016, -3.52]} rotationY={Math.PI + 0.06} scale={1.42} side="L" color="#0E0C14" emissive="#FF9A3C" emissiveIntensity={0.3} />
-          <BootPrint position={[0.4, 0.016, -3.46]} rotationY={Math.PI - 0.08} scale={1.42} side="R" color="#0E0C14" emissive="#FF9A3C" emissiveIntensity={0.3} />
-          {/* thin fast-fading radial floor dust burst hugging y = 0.015 */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.015, -3.5]} scale={[0.6 + ringK * 3.0, 0.6 + ringK * 3.0, 1]}>
+          <BootPrint position={[0.27, 0.016, -2.72]} rotationY={2.45} scale={1.0} side="L" color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
+          <BootPrint position={[0.5, 0.016, -2.9]} rotationY={2.5} scale={1.0} side="R" color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
+          {/* expanding dust ring: radius 0.12 -> 0.95 m, opacity 0.72 -> 0 */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.36, 0.015, -2.9]} scale={[0.3 + ringK * 2.0, 0.3 + ringK * 2.0, 1]}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={ringTex} color="#E8D8BE" transparent opacity={0.72 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+            <meshBasicMaterial map={ringTex} color="#E8D8BE" transparent opacity={ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.2, 0.014, -3.5]} scale={[0.4 + ringK * 1.7, 0.4 + ringK * 1.7, 1]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.36, 0.014, -2.9]} scale={[0.22 + ringK * 1.25, 0.22 + ringK * 1.25, 1]}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={ringTex} color="#9FC4FF" transparent opacity={0.38 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+            <meshBasicMaterial map={ringTex} color="#9FC4FF" transparent opacity={0.4 * ringFade} toneMapped={false} blending={THREE.AdditiveBlending} depthWrite={false} />
           </mesh>
-          <Glow position={[0.2, 0.016, -3.5]} size={[1.7, 1.25]} rgb="255,196,130" opacity={0.22 * ringFade} rotation={[-Math.PI / 2, 0, 0]} />
-          <Drift frame={frame} center={[0.2, 0.12, -3.45]} area={[1.6, 0, 1.1]} yRange={[0.05, 1.1]} count={22} seed={33} fall={-0.5} sway={0.35} size={0.04} color="#D8C8B0" opacity={0.32} additive />
+          <Glow position={[0.36, 0.016, -2.9]} size={[1.1, 0.85]} rgb="255,196,130" opacity={0.24 * (ringFade / 0.72)} rotation={[-Math.PI / 2, 0, 0]} />
+          <pointLight position={[0.34, 0.9, -2.4]} color="#FFC27A" intensity={2.4} distance={6} decay={2} />
         </group>
       )}
 
@@ -1045,7 +1003,6 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       <directionalLight position={[0.5, 3, -16]} color="#9FB6FF" intensity={0.9} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={26} />
       <pointLight position={[0, 1.8, 0.8]} color="#8FA8E8" intensity={2.2} distance={10} decay={2} />
       <pointLight position={[0, 1.6, -4.6]} color="#FFC27A" intensity={1.5} distance={10} decay={2} />
-      <Drift frame={frame} center={[0, 0, -2.2]} area={[2.4, 0, 5.5]} yRange={[0.15, 2.3]} count={16} seed={47} fall={0.05} sway={0.3} size={0.03} color="#B8CCF0" opacity={0.3} additive />
     </group>
   );
 };
@@ -1053,7 +1010,7 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
 // ===========================================================================
 // hallway_morning — golden sunbeams across a spotless, empty hallway
 // ===========================================================================
-export const HallwayMorning: React.FC<SceneProps> = ({ frame }) => {
+export const HallwayMorning: React.FC<SceneProps> = () => {
   const floorTex = useMemo(() => makeWoodPlankTexture("#7A5634", "#4A3020", "#A67C4C"), []);
   const wallTex = useMemo(() => makePlasterTexture("#C8B48E", "#E0CDA6"), []);
   const skyTex = useMemo(() => makeSkyTexture("#8FC4FF", "#CFE6FF", "#FFE2B0"), []);
@@ -1122,13 +1079,13 @@ export const HallwayMorning: React.FC<SceneProps> = ({ frame }) => {
       <FramedArt position={[-1.38, 1.68, -0.6]} rotationY={Math.PI / 2} kind={1} />
       <FramedArt position={[-1.38, 1.68, -3.4]} rotationY={Math.PI / 2} kind={0} />
       <SwitchPlate position={[1.37, 1.25, -2.85]} rotationY={-Math.PI / 2} />
-      {/* clean runner rug */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -2.6]} receiveShadow>
-        <planeGeometry args={[0.95, 6.6]} />
+      {/* clean runner rug: full length so it runs smoothly past the frame edge */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -1.8]} receiveShadow>
+        <planeGeometry args={[0.95, 12.0]} />
         <meshStandardMaterial color="#8A3430" roughness={0.95} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -2.6]}>
-        <planeGeometry args={[0.74, 6.4]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -1.8]}>
+        <planeGeometry args={[0.74, 12.0]} />
         <meshStandardMaterial color="#A0463C" roughness={0.95} />
       </mesh>
       {/* golden sun shafts + floor pools (zero footprints) */}
@@ -1138,11 +1095,9 @@ export const HallwayMorning: React.FC<SceneProps> = ({ frame }) => {
       <Glow position={[-0.35, 0.02, -3.0]} size={[1.7, 3.6]} rgb="255,220,150" opacity={0.3} rotation={[-Math.PI / 2, 0, -0.5]} />
       <Glow position={[-0.1, 0.02, -5.2]} size={[1.5, 3.0]} rgb="255,220,150" opacity={0.26} rotation={[-Math.PI / 2, 0, -0.35]} />
       <Glow position={[0.3, 0.02, -0.8]} size={[1.4, 2.2]} rgb="255,220,150" opacity={0.24} rotation={[-Math.PI / 2, 0, -0.7]} />
-      <Drift frame={frame} center={[0, 0, -2.8]} area={[2.2, 0, 6.5]} yRange={[0.25, 2.5]} count={26} seed={61} fall={0.05} sway={0.25} size={0.035} color="#FFE2A8" opacity={0.7} additive />
-      <Drift frame={frame} center={[0.3, 0, -1.2]} area={[2.5, 0, 3.0]} yRange={[0.3, 2.2]} count={10} seed={67} fall={0.12} sway={0.5} size={0.08} color="#F2C46A" opacity={0.75} />
-      {/* golden morning lighting: warm daylight falling off softly across the wood */}
+      {/* golden morning lighting: warm sunlight (#FFE4B5) falling off softly across the wood */}
       <hemisphereLight color="#FFE6C0" groundColor="#8A6A4A" intensity={0.76} />
-      <directionalLight position={[7, 7, -0.5]} color="#FFDFA8" intensity={1.55} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={22} />
+      <directionalLight position={[7, 7, -0.5]} color="#FFE4B5" intensity={2.5} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-5} shadow-camera-right={5} shadow-camera-top={5} shadow-camera-bottom={-5} shadow-camera-far={22} />
       <directionalLight position={[-4, 4, 6]} color="#FFF0D0" intensity={0.45} />
       <pointLight position={[0.6, 1.9, -1.6]} color="#FFE2A8" intensity={2.2} distance={11} decay={2} />
       <pointLight position={[0, 2.2, -5.0]} color="#FFE2A8" intensity={1.8} distance={11} decay={2} />

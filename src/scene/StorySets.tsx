@@ -3,7 +3,7 @@ import { useCurrentFrame } from "remotion";
 import { getShotAtFrame as getShot, getShotProgress } from "./shots";
 import { TownSwoop } from "./town";
 import { HallwayIntro, KitchenFridge, PorchNight, HallwayResident, HallwayWet, HallwayMorning } from "./setsHouse";
-import { VanceRoom, VanceYardBroom, VanceWindowSnow, Bedroom, Doorknob, PorchMorning } from "./setsStory";
+import { VanceRoom, VanceYardBroom, VanceWindowSnow, Bedroom, Doorknob, PorchMorning, MomRoom } from "./setsStory";
 
 // Scene router: one isolated set per shot, chosen by the word-anchored shot plan.
 export const StorySets: React.FC = () => {
@@ -32,6 +32,8 @@ export const StorySets: React.FC = () => {
       return <Bedroom {...props} />;
     case "doorknob":
       return <Doorknob {...props} />;
+    case "mom_room":
+      return <MomRoom {...props} />;
     case "hallway_wet":
       return <HallwayWet {...props} />;
     case "hallway_morning":

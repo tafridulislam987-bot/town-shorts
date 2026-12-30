@@ -167,45 +167,35 @@ export const LightShaft: React.FC<{
 // ---------------------------------------------------------------------------
 // Footprints (toe at +Z in local space, flat silhouettes lying on the floor)
 // ---------------------------------------------------------------------------
-const bootHeelShape = (): THREE.Shape => {
-  // squared-rounded heel block, z -0.36 .. -0.145
+// True-size work-boot sole: 0.12 m wide x 0.31 m long, toe at +Z. One connected
+// rubber sole with a slight medial arch pinch and raised tread ridges.
+const bootSoleShape = (): THREE.Shape => {
   const s = new THREE.Shape();
-  s.moveTo(-0.085, -0.335);
-  s.quadraticCurveTo(0, -0.362, 0.085, -0.335);
-  s.quadraticCurveTo(0.108, -0.32, 0.108, -0.25);
-  s.lineTo(0.104, -0.168);
-  s.quadraticCurveTo(0.09, -0.142, 0.056, -0.142);
-  s.lineTo(-0.056, -0.142);
-  s.quadraticCurveTo(-0.09, -0.142, -0.104, -0.168);
-  s.lineTo(-0.108, -0.25);
-  s.quadraticCurveTo(-0.108, -0.32, -0.085, -0.335);
+  s.moveTo(-0.034, -0.155);
+  s.quadraticCurveTo(0, -0.164, 0.034, -0.155);
+  s.quadraticCurveTo(0.055, -0.150, 0.057, -0.118);
+  s.quadraticCurveTo(0.052, -0.070, 0.046, -0.035);
+  s.quadraticCurveTo(0.060, 0.000, 0.060, 0.045);
+  s.quadraticCurveTo(0.060, 0.100, 0.048, 0.128);
+  s.quadraticCurveTo(0.032, 0.156, 0.000, 0.158);
+  s.quadraticCurveTo(-0.032, 0.156, -0.048, 0.128);
+  s.quadraticCurveTo(-0.060, 0.100, -0.060, 0.045);
+  s.quadraticCurveTo(-0.044, 0.005, -0.036, -0.030);
+  s.quadraticCurveTo(-0.044, -0.075, -0.050, -0.112);
+  s.quadraticCurveTo(-0.050, -0.150, -0.034, -0.155);
+  s.closePath();
   return s;
 };
-const bootForeShape = (): THREE.Shape => {
-  // separated forefoot: narrow waist at the arch gap, wider rounded toe sole
-  const s = new THREE.Shape();
-  s.moveTo(-0.07, -0.025);
-  s.quadraticCurveTo(-0.05, 0.05, -0.105, 0.12);
-  s.quadraticCurveTo(-0.16, 0.22, -0.115, 0.31);
-  s.quadraticCurveTo(0.0, 0.368, 0.115, 0.31);
-  s.quadraticCurveTo(0.157, 0.22, 0.115, 0.12);
-  s.quadraticCurveTo(0.07, 0.03, 0.08, -0.025);
-  s.quadraticCurveTo(0.01, -0.052, -0.07, -0.025);
-  return s;
-};
-let bootGeoCache: { heel: THREE.ShapeGeometry; fore: THREE.ShapeGeometry } | null = null;
-const getBootGeos = () => {
-  if (bootGeoCache) return bootGeoCache;
-  const heel = new THREE.ShapeGeometry(bootHeelShape(), 16);
-  heel.rotateX(Math.PI / 2);
-  const fore = new THREE.ShapeGeometry(bootForeShape(), 20);
-  fore.rotateX(Math.PI / 2);
-  bootGeoCache = { heel, fore };
-  return bootGeoCache;
+let bootSoleGeo: THREE.ShapeGeometry | null = null;
+const getBootSoleGeo = () => {
+  if (bootSoleGeo) return bootSoleGeo;
+  const g = new THREE.ShapeGeometry(bootSoleShape(), 28);
+  g.rotateX(Math.PI / 2);
+  bootSoleGeo = g;
+  return bootSoleGeo;
 };
 
-// Work-boot print: separate heel block + empty arch gap + wider forefoot with
-// faint tread lines. `side` mirrors the print for left/right footfalls.
+// Glowing work-boot print. `side` mirrors the sole for left/right footfalls.
 export const BootPrint: React.FC<{
   position: V3;
   rotationY?: number;
@@ -217,13 +207,13 @@ export const BootPrint: React.FC<{
   opacity?: number;
   side?: "L" | "R";
 }> = ({ position, rotationY = 0, scale = 1, color = "#231409", emissive = "#000000", emissiveIntensity = 0, glow = false, opacity = 1, side = "R" }) => {
-  const halo = useMemo(() => makeRadialAlphaTexture("255,170,80", 0.9), []);
-  const geos = useMemo(() => getBootGeos(), []);
+  const halo = useMemo(() => makeRadialAlphaTexture("255,179,71", 0.9), []);
+  const geo = useMemo(() => getBootSoleGeo(), []);
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         color,
-        roughness: 0.9,
+        roughness: 0.82,
         metalness: 0,
         emissive,
         emissiveIntensity,
@@ -235,55 +225,84 @@ export const BootPrint: React.FC<{
     [color, emissive, emissiveIntensity, opacity],
   );
   const mir = side === "L" ? -1 : 1;
+  const ridges: Array<[number, number]> = [
+    [-0.112, 0.092],
+    [-0.080, 0.086],
+    [0.030, 0.104],
+    [0.060, 0.112],
+    [0.090, 0.108],
+    [0.122, 0.094],
+  ];
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={[scale * mir, scale, scale]}>
       {glow && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0.0]}>
-          <planeGeometry args={[0.8, 1.15]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+          <planeGeometry args={[0.36, 0.54]} />
           <meshBasicMaterial map={halo} transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
         </mesh>
       )}
-      {/* heel block and forefoot silhouette (flat, 2 mm above the surface) */}
-      <mesh geometry={geos.heel} material={mat} position={[0, 0.002, 0]} />
-      <mesh geometry={geos.fore} material={mat} position={[0, 0.002, 0]} />
-      {/* faint tread lines on the heel and forefoot */}
-      {[-0.3, -0.22].map((z) => (
-        <mesh key={z} material={mat} position={[0, 0.004, z]}>
-          <boxGeometry args={[0.17, 0.003, 0.024]} />
-        </mesh>
-      ))}
-      {[0.04, 0.13, 0.22].map((z, i) => (
-        <mesh key={z} material={mat} position={[0, 0.004, z]}>
-          <boxGeometry args={[0.17 + i * 0.035, 0.003, 0.024]} />
+      <mesh geometry={geo} material={mat} position={[0, 0.002, 0]} />
+      {/* tread ridges: thin raised bars across heel and forefoot */}
+      {ridges.map(([z, w]) => (
+        <mesh key={z} material={mat} position={[0, 0.0045, z]}>
+          <boxGeometry args={[w, 0.0025, 0.008]} />
         </mesh>
       ))}
     </group>
   );
 };
 
-// One cohesive curved wet bare foot: narrow rounded heel -> pinched inner arch ->
-// wider ball of the foot, with 5 graduated oval toes curving across the front
-// (big toe largest on the inner side).
+// True-size wet bare foot: 0.085 m wide x 0.21 m long sole, drawn for a RIGHT
+// foot (medial / big-toe side is -x), with five flat organic toes.
 const bareFootShape = (): THREE.Shape => {
-  // drawn for a RIGHT foot: medial / big-toe side is -x, lateral side is +x
   const s = new THREE.Shape();
-  s.moveTo(-0.085, -0.22); // heel, medial
-  s.quadraticCurveTo(-0.1, -0.29, -0.02, -0.3); // heel back, inner
-  s.quadraticCurveTo(0.055, -0.29, 0.062, -0.21); // heel back, outer
-  s.quadraticCurveTo(0.075, -0.1, 0.085, -0.02); // lateral midfoot
-  s.quadraticCurveTo(0.13, 0.06, 0.09, 0.13); // outer ball
-  s.quadraticCurveTo(0.0, 0.18, -0.085, 0.12); // front of the ball
-  s.quadraticCurveTo(-0.075, 0.04, -0.04, -0.04); // medial ball -> pinched arch
-  s.quadraticCurveTo(-0.03, -0.12, -0.065, -0.18); // arch back to the heel
+  s.moveTo(-0.024, -0.103);
+  s.quadraticCurveTo(0, -0.110, 0.024, -0.103);
+  s.quadraticCurveTo(0.040, -0.094, 0.040, -0.070);
+  s.quadraticCurveTo(0.036, -0.040, 0.032, -0.015);
+  s.quadraticCurveTo(0.043, 0.010, 0.042, 0.040);
+  s.quadraticCurveTo(0.042, 0.068, 0.030, 0.080);
+  s.quadraticCurveTo(0.010, 0.090, -0.010, 0.085);
+  s.quadraticCurveTo(-0.034, 0.078, -0.042, 0.052);
+  s.quadraticCurveTo(-0.036, 0.020, -0.024, -0.005);
+  s.quadraticCurveTo(-0.028, -0.035, -0.033, -0.065);
+  s.quadraticCurveTo(-0.038, -0.094, -0.024, -0.103);
+  s.closePath();
+  return s;
+};
+// Dragged wet heel smear: 0.14 m trail behind the heel (-Z), tapering to a tail.
+const bareSmearShape = (): THREE.Shape => {
+  const s = new THREE.Shape();
+  s.moveTo(-0.030, -0.098);
+  s.quadraticCurveTo(-0.036, -0.150, -0.020, -0.205);
+  s.quadraticCurveTo(-0.010, -0.238, 0.004, -0.245);
+  s.quadraticCurveTo(0.016, -0.215, 0.022, -0.170);
+  s.quadraticCurveTo(0.030, -0.130, 0.030, -0.098);
   s.closePath();
   return s;
 };
 let bareFootGeoCache: THREE.ShapeGeometry | null = null;
+let bareSmearGeoCache: THREE.ShapeGeometry | null = null;
+let bareToeGeoCache: THREE.CircleGeometry | null = null;
 const getBareFootGeo = () => {
   if (bareFootGeoCache) return bareFootGeoCache;
   const g = new THREE.ShapeGeometry(bareFootShape(), 24);
   g.rotateX(Math.PI / 2);
   bareFootGeoCache = g;
+  return g;
+};
+const getBareSmearGeo = () => {
+  if (bareSmearGeoCache) return bareSmearGeoCache;
+  const g = new THREE.ShapeGeometry(bareSmearShape(), 16);
+  g.rotateX(Math.PI / 2);
+  bareSmearGeoCache = g;
+  return g;
+};
+const getBareToeGeo = () => {
+  if (bareToeGeoCache) return bareToeGeoCache;
+  const g = new THREE.CircleGeometry(1, 14);
+  g.rotateX(-Math.PI / 2);
+  bareToeGeoCache = g;
   return g;
 };
 
@@ -293,46 +312,52 @@ export const BareFoot: React.FC<{
   scale?: number;
   opacity?: number;
   side?: "L" | "R";
-}> = ({ position, rotationY = 0, scale = 1, opacity = 0.82, side = "R" }) => {
+  smear?: boolean;
+}> = ({ position, rotationY = 0, scale = 1, opacity = 0.84, side = "R", smear = true }) => {
   const geo = useMemo(() => getBareFootGeo(), []);
+  const smearGeo = useMemo(() => getBareSmearGeo(), []);
+  const toeGeo = useMemo(() => getBareToeGeo(), []);
+  const halo = useMemo(() => makeRadialAlphaTexture("168,216,255", 0.85), []);
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#CFE4F4",
-        roughness: 0.24,
-        metalness: 0.03,
-        transparent: opacity < 1,
+        color: "#BFDCF2",
+        roughness: 0.08,
+        metalness: 0.0,
+        transparent: true,
         opacity,
-        emissive: "#16364A",
-        emissiveIntensity: 0.3,
-        envMapIntensity: 0.7,
+        emissive: "#A8D8FF",
+        emissiveIntensity: 0.9,
+        envMapIntensity: 0.4,
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
     [opacity],
   );
-  // RIGHT-foot layout: [x, z, radius]; big toe (largest) on the medial (-x) side.
-  // Toes sit just off the ball of the foot so the gap reads as a toe line, not loose dots.
-  const toes: Array<[number, number, number]> = [
-    [-0.104, 0.152, 0.034],
-    [-0.064, 0.176, 0.028],
-    [-0.025, 0.19, 0.023],
-    [0.013, 0.186, 0.02],
-    [0.047, 0.168, 0.016],
+  // Flat organic toes: [x, z, rx, rz], big toe largest on the medial (-x) side.
+  const toes: Array<[number, number, number, number]> = [
+    [-0.027, 0.086, 0.013, 0.022],
+    [-0.008, 0.092, 0.010, 0.020],
+    [0.008, 0.090, 0.009, 0.018],
+    [0.022, 0.084, 0.008, 0.016],
+    [0.033, 0.076, 0.007, 0.013],
   ];
   const mir = side === "L" ? -1 : 1;
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={[scale * mir, scale, scale]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, -0.02]}>
+        <planeGeometry args={[0.24, 0.44]} />
+        <meshBasicMaterial map={halo} transparent opacity={0.2 * opacity} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
+      {smear && <mesh geometry={smearGeo} material={mat} position={[0, 0.0025, 0]} />}
       <mesh geometry={geo} material={mat} position={[0, 0.003, 0]} />
-      {toes.map(([x, z, r], i) => (
-        <mesh key={i} material={mat} position={[x, 0.004, z]} scale={[r, 0.008, r * 1.3]}>
-          <sphereGeometry args={[1, 14, 8]} />
-        </mesh>
+      {toes.map(([x, z, rx, rz], i) => (
+        <mesh key={i} geometry={toeGeo} material={mat} position={[x, 0.003, z]} scale={[rx, 1, rz]} />
       ))}
-      {/* soft wet sheen (kept faint so no hot specular blob) */}
-      <mesh position={[-0.02, 0.016, 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.055, 16]} />
-        <meshBasicMaterial color="#CFE6F5" transparent opacity={0.14} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+      {/* soft wet sheen on the ball (kept faint so no hot specular blob) */}
+      <mesh position={[-0.004, 0.005, 0.035]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.020, 14]} />
+        <meshBasicMaterial color="#CFE6F5" transparent opacity={0.12 * opacity} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
       </mesh>
     </group>
   );

@@ -6,7 +6,6 @@ import { staticFile } from "remotion";
 import { FPS, STYLE } from "../styleConfig";
 import {
   makeArmTexture,
-  makeBookPageTexture,
   makeFaceTexture,
   makeLegTexture,
   makeTorsoTexture,
@@ -81,77 +80,6 @@ const FACE_RADIUS = STYLE.character.faceDecal.radius;
 const FACE_HEIGHT = STYLE.character.faceDecal.height;
 const FACE_ARC = STYLE.character.faceDecal.arc;
 
-type BookRig = {
-  group: THREE.Group;
-  page: THREE.Mesh;
-};
-
-const makeHeldBook = (): BookRig => {
-  const group = new THREE.Group();
-  group.name = "HeldBook";
-
-  const coverMat = new THREE.MeshStandardMaterial({ color: "#701D2D", roughness: 0.55, metalness: 0.05 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: "#D8A94B", roughness: 0.3, metalness: 0.82 });
-  const pageTex = makeBookPageTexture();
-  const pageMat = new THREE.MeshStandardMaterial({
-    map: pageTex,
-    roughness: 0.82,
-    metalness: 0,
-    emissive: "#FFD28A",
-    emissiveMap: pageTex,
-    emissiveIntensity: 0.28,
-  });
-
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.86, 0.07), coverMat);
-  cover.castShadow = true;
-  group.add(cover);
-
-  const pages = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.72), pageMat);
-  pages.position.set(0, 0, 0.041);
-  group.add(pages);
-
-  const borderH = new THREE.BoxGeometry(1.22, 0.05, 0.026);
-  const borderV = new THREE.BoxGeometry(0.05, 0.8, 0.026);
-  for (const y of [0.395, -0.395]) {
-    const strip = new THREE.Mesh(borderH, goldMat);
-    strip.position.set(0, y, 0.05);
-    group.add(strip);
-  }
-  for (const x of [0.6, -0.6]) {
-    const strip = new THREE.Mesh(borderV, goldMat);
-    strip.position.set(x, 0, 0.05);
-    group.add(strip);
-  }
-  // Tiny corner bosses.
-  for (const x of [-0.6, 0.6]) {
-    for (const y of [-0.395, 0.395]) {
-      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), goldMat);
-      boss.position.set(x, y, 0.062);
-      group.add(boss);
-    }
-  }
-
-  // A separate hinged sheet that lifts as if a page is turning.
-  const rightTex = pageTex.clone();
-  rightTex.repeat.set(0.44, 0.92);
-  rightTex.offset.set(0.54, 0.04);
-  rightTex.needsUpdate = true;
-  const flippingMat = pageMat.clone();
-  flippingMat.map = rightTex;
-  flippingMat.emissiveMap = rightTex;
-  flippingMat.side = THREE.DoubleSide;
-  const pageGeo = new THREE.PlaneGeometry(0.5, 0.68);
-  pageGeo.translate(0.25, 0, 0);
-  const flippingPage = new THREE.Mesh(pageGeo, flippingMat);
-  flippingPage.name = "HeldPage";
-  flippingPage.position.set(0.012, 0, 0.061);
-  group.add(flippingPage);
-
-  group.position.set(0, 2.9, 1.04);
-  group.rotation.set(0.42, 0, 0);
-  return { group, page: flippingPage };
-};
-
 type Parts = {
   head: THREE.Object3D | null;
   torso: THREE.Object3D | null;
@@ -159,8 +87,6 @@ type Parts = {
   armR: THREE.Object3D | null;
   legL: THREE.Object3D | null;
   legR: THREE.Object3D | null;
-  heldBook: THREE.Object3D | null;
-  heldPage: THREE.Object3D | null;
   broom: THREE.Object3D | null;
 };
 
@@ -172,6 +98,12 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     if (mesh.isMesh) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+    }
+    // Story costumes: hide costume parts the character must not wear.
+    // Vance is a regular neighbor in a sweater (no wizard hat); Jett sleeps in
+    // pajamas (no scarf).
+    if (obj.name && (obj.name.startsWith(prefix + "_Hat") || obj.name.startsWith(prefix + "_Scarf"))) {
+      obj.visible = false;
     }
   });
 
@@ -238,22 +170,13 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     }
   }
 
-  let heldBook: THREE.Object3D | null = null;
-  let heldPage: THREE.Object3D | null = null;
-  if (def.key === "scholar") {
-    const rig = makeHeldBook();
-    root.add(rig.group);
-    heldBook = rig.group;
-    heldPage = rig.page;
-  }
-
-  // Mr. Vance's broom: parented directly to the right-hand pivot, so it can
-  // never float beside him. It hangs from the hand down to the floor.
+  // Mr. Vance's wooden broom: parented directly to the right-hand pivot, so it
+  // can never float beside him. Both arms grip it and it sweeps the floor.
   let broom: THREE.Object3D | null = null;
   const armRnow = root.getObjectByName(prefix + "_Arm_R");
   if (def.key === "wizard" && armRnow) {
     broom = makeBroom();
-    broom.position.set(0.12, -1.3, 0.3);
+    broom.position.set(0.08, -1.55, 0.4);
     armRnow.add(broom);
   }
 
@@ -264,8 +187,6 @@ export const dressActor = (root: THREE.Object3D, def: ActorDef): Parts => {
     armR: root.getObjectByName(prefix + "_Arm_R") ?? null,
     legL: root.getObjectByName(prefix + "_Leg_L") ?? null,
     legR: root.getObjectByName(prefix + "_Leg_R") ?? null,
-    heldBook,
-    heldPage,
     broom,
   };
 };
@@ -323,7 +244,7 @@ const RobloxActor: React.FC<{ def: ActorDef; gltf: { scene: THREE.Group }; frame
   const t = frame / FPS;
   const wake = smoothstep(86, 100, frame);
   const hop = Math.sin(clamp01((frame - 99) / 14) * Math.PI);
-  const { head, torso, armL, armR, legL, legR, heldBook, heldPage } = parts;
+  const { head, torso, armL, armR, legL, legR } = parts;
 
   if (def.key === "hero") {
     const raise = smoothstep(66, 99, frame);
@@ -356,18 +277,11 @@ const RobloxActor: React.FC<{ def: ActorDef; gltf: { scene: THREE.Group }; frame
 
     head?.rotation.set(-0.1 + Math.sin(t * 1.6) * 0.04 - cheer * 0.1, 0.08 * Math.sin(t * 1.2), -0.04 + cheer * 0.07 * Math.sin(t * 5.5));
     torso?.rotation.set(0, Math.sin(t * 1.4) * 0.025, 0);
-    armL?.rotation.set(-1.22 - cheer * 0.34 + 0.03 * Math.sin(t * 2.4), 0, -0.2);
-    armR?.rotation.set(-1.22 - cheer * 0.34 + 0.03 * Math.sin(t * 2.4 + 0.5), 0, 0.2);
+    // Empty hands, relaxed at the sides (no book, no chest props).
+    armL?.rotation.set(-0.05, 0, -0.06);
+    armR?.rotation.set(-0.05, 0, 0.06);
     legL?.rotation.set(0.012 * Math.sin(t * 2.1), 0, 0);
     legR?.rotation.set(-0.012 * Math.sin(t * 2.1), 0, 0);
-
-    if (heldBook) {
-      heldBook.position.set(0, 2.9 + Math.sin(t * 2.6) * 0.035 + cheer * 0.26, 1.04 + cheer * 0.08);
-      heldBook.rotation.set(0.42 + Math.sin(t * 1.2) * 0.05 - cheer * 0.12, 0, Math.sin(t * 1.5) * 0.03);
-    }
-    if (heldPage) {
-      heldPage.rotation.set(0, -(0.5 + 0.5 * Math.sin(t * (1.8 + cheer * 2.2))) * (0.28 + cheer * 0.35), 0);
-    }
   } else if (def.key === "knight") {
     const cheer = smoothstep(88, 100, frame);
     root.position.set(def.position[0], def.position[1] + 0.014 * Math.sin(t * 1.7 + def.phase) + hop * 0.09, def.position[2]);

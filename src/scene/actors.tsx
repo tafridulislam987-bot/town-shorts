@@ -13,7 +13,9 @@ import { ContactShadow, type V3 } from "./world";
 // at ~1.73 world units with shoe soles flush on y = 0 and head centre at ~1.48.
 export const JETT_DEF: ActorDef = { key: "hero", prefix: "Hero", file: "models/hero.glb", face: "hero", position: [0, 0, 0], rotationY: 0, scale: 0.36, phase: 0 };
 export const VANCE_DEF: ActorDef = { key: "wizard", prefix: "Wizard", file: "models/wizard.glb", face: "wizard", position: [0, 0, 0], rotationY: 0, scale: 0.37, phase: 1 };
-export const RESIDENT_DEF: ActorDef = { key: "scholar", prefix: "Scholar", file: "models/scholar.glb", face: "scholar", position: [0, 0, 0], rotationY: 0, scale: 0.36, phase: 2 };
+export const RESIDENT_DEF: ActorDef = { key: "scholar", prefix: "Scholar", file: "models/scholar.glb", face: "scholar", position: [0, 0, 0], rotationY: 0, scale: 0.337, phase: 2 };
+// Mom, asleep downstairs: mage model, face-up under the covers.
+export const MOM_DEF: ActorDef = { key: "mage", prefix: "Mage", file: "models/mage.glb", face: "mage", position: [0, 0, 0], rotationY: 0, scale: 0.34, phase: 3 };
 
 const faceCache = new Map<string, THREE.CanvasTexture>();
 function cachedFace(kind: ActorDef["face"], expr: FaceExpression): THREE.CanvasTexture {
@@ -36,6 +38,7 @@ export type DressedCharacterProps = {
   pose?: Partial<CharacterPose>;
   noShadow?: boolean;
   shake?: number;
+  lying?: boolean;
 };
 
 export const DressedCharacter: React.FC<DressedCharacterProps> = ({
@@ -47,6 +50,7 @@ export const DressedCharacter: React.FC<DressedCharacterProps> = ({
   idle = 1,
   pose: poseOverride,
   noShadow = false,
+  lying = false,
 }) => {
   const gltf = useLoader(GLTFLoader, staticFile(def.file));
   const { root, parts } = useMemo(() => {
@@ -75,27 +79,27 @@ export const DressedCharacter: React.FC<DressedCharacterProps> = ({
       breatheOffset: 0.008 * Math.sin(t * 1.9) * idle,
     };
     if (def.key === "wizard") {
-      // Mr. Vance: bent over, driving a wide side-to-side sweeping arc with his
-      // torso and both arms; the broom stays locked in his right hand.
-      const sweep = Math.sin(t * 3.8);
-      const follow = Math.cos(t * 3.8) * 0.12;
-      base.torsoRotX = 0.2;
-      base.torsoRotY = sweep * 0.3;
-      base.headRotX = 0.1;
-      base.headRotY = -sweep * 0.2;
-      base.rightArmRotX = -0.72 + sweep * 0.5 + follow;
-      base.rightArmRotZ = 0.12 + sweep * 0.34;
-      base.leftArmRotX = -0.5 - sweep * 0.26;
-      base.leftArmRotZ = -0.12 + sweep * 0.2;
+      // Mr. Vance: bent over, both hands gripping the wooden broom, driving a
+      // wide side-to-side sweep at 2.2 Hz across the stubborn glowing prints.
+      const sweep = Math.sin(t * 2 * Math.PI * 2.2);
+      base.torsoRotX = 0.34;
+      base.torsoRotY = sweep * 0.22;
+      base.headRotX = 0.16;
+      base.headRotY = -sweep * 0.16;
+      base.rightArmRotX = -0.58;
+      base.rightArmRotZ = -0.34 + sweep * 0.28;
+      base.leftArmRotX = -0.86;
+      base.leftArmRotZ = 0.52 - sweep * 0.22;
     } else if (def.key === "scholar") {
+      // Regular neighbor pressed to the wall: empty hands at the sides, nervous sway.
       const sway = Math.sin(t * 1.7);
-      base.headRotX = -0.06;
-      base.headRotY = 0.12 + sway * 0.05;
-      base.torsoRotX = -0.04;
-      base.leftArmRotX = -0.42 + sway * 0.04;
-      base.leftArmRotZ = 0.24;
-      base.rightArmRotX = -0.42 - sway * 0.04;
-      base.rightArmRotZ = -0.24;
+      base.headRotX = -0.04;
+      base.headRotY = 0.14 + sway * 0.06;
+      base.torsoRotX = 0.0;
+      base.leftArmRotX = -0.04 + sway * 0.03;
+      base.leftArmRotZ = -0.07;
+      base.rightArmRotX = -0.04 - sway * 0.03;
+      base.rightArmRotZ = 0.07;
     } else {
       // Jett: gentle breathing / head sway; beat-specific arm poses come from props.
       base.headRotY = Math.sin(t * 1.2) * 0.05 * idle;
@@ -106,16 +110,16 @@ export const DressedCharacter: React.FC<DressedCharacterProps> = ({
       base.rightArmRotZ = 0.05;
       if (expression === "shocked" || expression === "scared") {
         base.headRotX = -0.1;
-        base.leftArmRotX = -0.85;
-        base.leftArmRotZ = 0.32;
-        base.rightArmRotX = -0.85;
-        base.rightArmRotZ = -0.32;
+        base.leftArmRotX = -0.5;
+        base.leftArmRotZ = 0.08;
+        base.rightArmRotX = -0.5;
+        base.rightArmRotZ = -0.08;
       } else if (expression === "sad" || expression === "dread") {
         base.headRotX = 0.12;
-        base.leftArmRotX = -0.8;
-        base.leftArmRotZ = 0.28;
-        base.rightArmRotX = -0.8;
-        base.rightArmRotZ = -0.28;
+        base.leftArmRotX = -0.52;
+        base.leftArmRotZ = 0.06;
+        base.rightArmRotX = -0.52;
+        base.rightArmRotZ = -0.06;
       } else if (expression === "smile" || expression === "soft_smile") {
         base.headRotX = -0.03;
         base.headRotY = Math.sin(t * 1.3) * 0.09;
@@ -128,14 +132,16 @@ export const DressedCharacter: React.FC<DressedCharacterProps> = ({
   }, [def.key, t, idle, expression, poseOverride]);
 
   applyPose(parts, pose);
-  // Keep the broom hanging near-vertical from the right hand whatever the arm does.
+  // Vance's broom leans forward with the bristles on the floor and swings
+  // +-38 degrees side to side at 2.2 Hz, in step with both hands.
   if (broom && parts.armR) {
-    broom.rotation.x = -(parts.armR.rotation.x + (parts.torso?.rotation.x ?? 0)) + 0.06;
-    broom.rotation.z = -(parts.torso?.rotation.y ?? 0) * 0.5 - parts.armR.rotation.z * 0.6;
+    const sweep = Math.sin(t * 2 * Math.PI * 2.2);
+    broom.rotation.x = -(parts.armR.rotation.x + (parts.torso?.rotation.x ?? 0)) - 0.28;
+    broom.rotation.z = -(parts.armR.rotation.z + (parts.torso?.rotation.y ?? 0) * 0.6) + sweep * 0.66;
   }
 
-  root.position.set(position[0], position[1] + pose.breatheOffset, position[2]);
-  root.rotation.set(0, rotationY + Math.sin(t * 1.1) * 0.015 * idle, 0);
+  root.position.set(position[0], position[1] + (lying ? 0 : pose.breatheOffset), position[2]);
+  root.rotation.set(lying ? -Math.PI / 2 : 0, rotationY + Math.sin(t * 1.1) * 0.015 * idle, 0);
 
   if (faceMesh) {
     faceMesh.scale.y = blink ? 0.15 : 1;
@@ -189,8 +195,8 @@ export const DoorFrame: React.FC<{
         <boxGeometry args={[width + 0.08, 0.04, 0.16]} />
         <meshStandardMaterial color="#4A3020" roughness={0.7} />
       </mesh>
-      {/* hinged leaf */}
-      <group position={[-width / 2, 0, 0]} rotation={[0, -open * 1.4, 0]}>
+      {/* hinged leaf: open 0..1 swings 0..75 degrees */}
+      <group position={[-width / 2, 0, 0]} rotation={[0, -open * 1.31, 0]}>
         <mesh position={[width / 2, leafH / 2 + 0.045, 0]} castShadow receiveShadow>
           <boxGeometry args={[width, leafH, 0.07]} />
           <meshStandardMaterial color={doorColor} roughness={0.62} />
@@ -217,19 +223,19 @@ export const DoorFrame: React.FC<{
           <>
             <mesh position={[width - 0.14, 1.0, 0.05]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.045, 0.045, 0.02, 14]} />
-              <meshStandardMaterial color="#C99B47" metalness={0.85} roughness={0.25} />
+              <meshStandardMaterial color="#D8AB4E" metalness={0.82} roughness={0.3} emissive="#2A1E08" emissiveIntensity={0.25} />
             </mesh>
             <mesh position={[width - 0.14, 1.0, 0.085]}>
               <sphereGeometry args={[0.055, 16, 12]} />
-              <meshStandardMaterial color="#C99B47" metalness={0.85} roughness={0.22} />
+              <meshStandardMaterial color="#D8AB4E" metalness={0.82} roughness={0.3} emissive="#2A1E08" emissiveIntensity={0.25} />
             </mesh>
             <mesh position={[width - 0.14, 1.0, -0.05]} rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.045, 0.045, 0.02, 14]} />
-              <meshStandardMaterial color="#C99B47" metalness={0.85} roughness={0.25} />
+              <meshStandardMaterial color="#D8AB4E" metalness={0.82} roughness={0.3} emissive="#2A1E08" emissiveIntensity={0.25} />
             </mesh>
             <mesh position={[width - 0.14, 1.0, -0.085]}>
               <sphereGeometry args={[0.055, 16, 12]} />
-              <meshStandardMaterial color="#C99B47" metalness={0.85} roughness={0.22} />
+              <meshStandardMaterial color="#D8AB4E" metalness={0.82} roughness={0.3} emissive="#2A1E08" emissiveIntensity={0.25} />
             </mesh>
           </>
         )}

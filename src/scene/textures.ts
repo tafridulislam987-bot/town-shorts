@@ -608,58 +608,105 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
       ctx.stroke();
     }
   } else if (kind === "mage") {
+    const eyesClosed = expression === "eyes-closed";
     // Blush.
     ctx.fillStyle = "rgba(238, 128, 112, 0.4)";
     ctx.beginPath();
     ctx.ellipse(92, 314, 34, 18, 0, 0, Math.PI * 2);
     ctx.ellipse(420, 314, 34, 18, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Glasses lenses.
-    eye(ctx, 160, 234, 57, 59, -8, 3, 13, 14);
-    eye(ctx, 352, 234, 57, 59, -8, 3, 13, 14);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.moveTo(217, 234);
-    ctx.quadraticCurveTo(256, 214, 295, 234);
-    ctx.moveTo(103, 226);
-    ctx.lineTo(68, 212);
-    ctx.moveTo(409, 226);
-    ctx.lineTo(444, 212);
-    ctx.stroke();
-    brow(ctx, 100, 154, 160, 124, 220, 148, 15);
-    brow(ctx, 292, 148, 352, 124, 412, 154, 15);
-    smile(ctx, 356, 52, 54, 16);
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(202, 350);
-    ctx.lineTo(208, 366);
-    ctx.moveTo(310, 350);
-    ctx.lineTo(304, 366);
-    ctx.stroke();
+    if (eyesClosed) {
+      // Peacefully shut eyes: soft curved lids.
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(104, 236);
+      ctx.quadraticCurveTo(160, 262, 216, 236);
+      ctx.moveTo(296, 236);
+      ctx.quadraticCurveTo(352, 262, 408, 236);
+      ctx.stroke();
+      ctx.strokeStyle = "#C99A3D";
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.arc(160, 244, 56, 0.18, Math.PI - 0.18);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(352, 244, 56, 0.18, Math.PI - 0.18);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(216, 252);
+      ctx.lineTo(296, 252);
+      ctx.stroke();
+      smile(ctx, 362, 42, 26, 14);
+    } else {
+      // Glasses lenses.
+      eye(ctx, 160, 234, 57, 59, -8, 3, 13, 14);
+      eye(ctx, 352, 234, 57, 59, -8, 3, 13, 14);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(217, 234);
+      ctx.quadraticCurveTo(256, 214, 295, 234);
+      ctx.moveTo(103, 226);
+      ctx.lineTo(68, 212);
+      ctx.moveTo(409, 226);
+      ctx.lineTo(444, 212);
+      ctx.stroke();
+      brow(ctx, 100, 154, 160, 124, 220, 148, 15);
+      brow(ctx, 292, 148, 352, 124, 412, 154, 15);
+      smile(ctx, 356, 52, 54, 16);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(202, 350);
+      ctx.lineTo(208, 366);
+      ctx.moveTo(310, 350);
+      ctx.lineTo(304, 366);
+      ctx.stroke();
+    }
   } else if (kind === "scholar") {
-    eye(ctx, 160, 228, 64, 70, 12, -8, 15);
-    eye(ctx, 352, 228, 64, 70, -12, -8, 15);
-    brow(ctx, 84, 136, 160, 96, 236, 126);
-    brow(ctx, 276, 126, 352, 96, 428, 136);
-    // Small open, excited smile.
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.ellipse(256, 374, 36, 34, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#F6E7D8";
-    ctx.beginPath();
-    ctx.ellipse(256, 360, 24, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#E57C79";
-    ctx.beginPath();
-    ctx.ellipse(256, 392, 18, 10, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.ellipse(256, 374, 36, 34, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    const worried = expression === "worried" || expression === "sad" || expression === "dread";
+    const scared = expression === "shocked" || expression === "scared";
+    eye(ctx, 160, 228, scared ? 70 : 62, scared ? 78 : 66, worried ? -14 : 10, worried ? -10 : -6, scared ? 20 : 15);
+    eye(ctx, 352, 228, scared ? 70 : 62, scared ? 78 : 66, worried ? 14 : -10, worried ? -10 : -6, scared ? 20 : 15);
+    if (worried) {
+      // Inner brow ends lifted: nervous, not cheerful.
+      brow(ctx, 84, 128, 160, 84, 236, 112);
+      brow(ctx, 276, 112, 352, 84, 428, 128);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(196, 376);
+      ctx.quadraticCurveTo(256, 360, 316, 376);
+      ctx.stroke();
+    } else if (scared) {
+      brow(ctx, 84, 150, 160, 112, 236, 140);
+      brow(ctx, 276, 140, 352, 112, 428, 150);
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(256, 374, 26, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      brow(ctx, 84, 136, 160, 96, 236, 126);
+      brow(ctx, 276, 126, 352, 96, 428, 136);
+      // Small open smile.
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(256, 374, 36, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#F6E7D8";
+      ctx.beginPath();
+      ctx.ellipse(256, 360, 24, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#E57C79";
+      ctx.beginPath();
+      ctx.ellipse(256, 392, 18, 10, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.ellipse(256, 374, 36, 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   } else if (kind === "knight") {
     eye(ctx, 160, 238, 58, 64, 0, 4, 16);
     eye(ctx, 352, 238, 58, 64, 0, 4, 16);
@@ -759,26 +806,6 @@ export const makeFaceTexture = (kind: FaceKind, expression: FaceExpression = "sm
 
 export type CharacterKind = "hero" | "mage" | "scholar" | "knight" | "wizard";
 
-const plaid = (ctx: Ctx, width: number, height: number, base: string, dark: string, light: string): void => {
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.fillStyle = dark;
-  for (let x = 20; x < width; x += 72) ctx.fillRect(x, 0, 24, height);
-  for (let y = 24; y < height; y += 72) ctx.fillRect(0, y, width, 24);
-
-  ctx.fillStyle = light;
-  ctx.globalAlpha = 0.55;
-  for (let x = 56; x < width; x += 72) ctx.fillRect(x, 0, 5, height);
-  for (let y = 60; y < height; y += 72) ctx.fillRect(0, y, width, 5);
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  ctx.fillRect(0, 0, width, 46);
-  ctx.fillStyle = "rgba(0,0,0,0.14)";
-  ctx.fillRect(0, height - 60, width, 60);
-};
-
 const seam = (ctx: Ctx, x0: number, y0: number, x1: number, y1: number, color: string, width = 4): void => {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
@@ -793,69 +820,50 @@ export const makeTorsoTexture = (kind: CharacterKind): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(512, 512);
 
   if (kind === "hero") {
-    verticalGradient(ctx, 512, "#2F6FC6", "#173E83");
-    // Side shading.
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fillRect(0, 0, 34, 512);
-    ctx.fillRect(478, 0, 34, 512);
-    // Tee panel (kept inside the open jacket).
-    const teeGradient = ctx.createLinearGradient(0, 0, 0, 512);
-    teeGradient.addColorStop(0, "#F6F2EA");
-    teeGradient.addColorStop(1, "#DDD6CA");
-    ctx.fillStyle = teeGradient;
-    ctx.fillRect(204, 0, 104, 512);
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.fillRect(216, 0, 14, 430);
-    // Lapels.
-    for (const side of [-1, 1]) {
-      const x = (v: number) => (side === -1 ? v : 512 - v);
+    // Jett's simple navy pajama shirt: soft weave, pale piping, small buttons.
+    verticalGradient(ctx, 512, "#2B3F70", "#172546");
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    ctx.fillRect(0, 0, 30, 512);
+    ctx.fillRect(482, 0, 30, 512);
+    // Crew neckline + collar band.
+    ctx.fillStyle = "#22335C";
+    ctx.beginPath();
+    ctx.moveTo(196, 0);
+    ctx.quadraticCurveTo(256, 84, 316, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#E6E2D8";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(190, 0);
+    ctx.quadraticCurveTo(256, 96, 322, 0);
+    ctx.stroke();
+    // Button placket with piping and pale buttons.
+    ctx.fillStyle = "#22335C";
+    ctx.fillRect(240, 60, 32, 452);
+    seam(ctx, 240, 60, 240, 512, "#E6E2D8", 5);
+    seam(ctx, 272, 60, 272, 512, "#E6E2D8", 5);
+    for (const y of [150, 250, 350, 450]) {
+      ctx.fillStyle = "#F2EEE4";
       ctx.beginPath();
-      ctx.moveTo(x(66), 0);
-      ctx.lineTo(x(202), 0);
-      ctx.lineTo(x(256), 136);
-      ctx.lineTo(x(212), 196);
-      ctx.lineTo(x(104), 64);
-      ctx.closePath();
-      const g = ctx.createLinearGradient(0, 0, 0, 200);
-      g.addColorStop(0, "#5A9BE6");
-      g.addColorStop(1, "#3170BD");
-      ctx.fillStyle = g;
+      ctx.arc(256, y, 10, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#0E2B5C";
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#9AA2B4";
+      ctx.lineWidth = 3;
       ctx.stroke();
-      seam(ctx, x(214), 190, x(232), 220, "#0E2B5C", 4);
-
-      // Pocket.
-      ctx.strokeStyle = "#0E2B5C";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(x(58), 352);
-      ctx.lineTo(x(174), 352);
-      ctx.lineTo(x(164), 408);
-      ctx.lineTo(x(68), 408);
-      ctx.closePath();
-      ctx.stroke();
-      seam(ctx, x(74), 364, x(158), 364, "#72ACEC", 3);
     }
-    // Tee collar line.
-    seam(ctx, 204, 64, 256, 128, "#B7B0A4", 4);
-    seam(ctx, 308, 64, 256, 128, "#B7B0A4", 4);
-    // Gold buttons.
-    for (const y of [258, 326, 394]) {
-      ctx.fillStyle = "#5A3B12";
+    // Chest pocket.
+    ctx.strokeStyle = "#E6E2D8";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(322, 190, 92, 86);
+    // Tiny pale star print on the pajama cloth.
+    ctx.fillStyle = "rgba(240,236,220,0.45)";
+    for (const [x, y, r] of [[96, 148, 7], [150, 320, 5], [92, 420, 6], [408, 360, 6], [420, 120, 5], [184, 470, 5], [356, 470, 5]]) {
       ctx.beginPath();
-      ctx.arc(256, y + 4, 13, 0, Math.PI * 2);
-      ctx.fill();
-      const bg = ctx.createRadialGradient(252, y - 4, 2, 256, y, 13);
-      bg.addColorStop(0, "#FFE9A8");
-      bg.addColorStop(1, "#B9822A");
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(256, y, 12, 0, Math.PI * 2);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = "rgba(0,0,0,0.24)";
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
     ctx.fillRect(0, 486, 512, 26);
   } else if (kind === "mage") {
     verticalGradient(ctx, 512, "#F4EBDD", "#D9CAB6");
@@ -915,23 +923,42 @@ export const makeTorsoTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.fillStyle = "rgba(0,0,0,0.24)";
     ctx.fillRect(0, 486, 512, 26);
   } else if (kind === "scholar") {
-    plaid(ctx, 512, 512, "#A32822", "rgba(20, 27, 48, 0.72)", "#F0C37E");
+    // Regular neighbor: an ordinary slate-blue shirt (no plaid, no costume).
+    verticalGradient(ctx, 512, "#4C6076", "#33465A");
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    ctx.fillRect(0, 0, 30, 512);
+    ctx.fillRect(482, 0, 30, 512);
+    // Folded collar.
+    ctx.fillStyle = "#405468";
+    ctx.beginPath();
+    ctx.moveTo(190, 0);
+    ctx.lineTo(256, 92);
+    ctx.lineTo(230, 0);
+    ctx.closePath();
+    ctx.moveTo(322, 0);
+    ctx.lineTo(256, 92);
+    ctx.lineTo(282, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#2A3A4A";
+    ctx.lineWidth = 5;
+    ctx.stroke();
     // Button placket.
-    ctx.fillStyle = "#7B1D19";
-    ctx.fillRect(244, 0, 24, 512);
-    seam(ctx, 244, 0, 244, 512, "#43100F", 4);
-    seam(ctx, 268, 0, 268, 512, "#43100F", 4);
-    for (const y of [168, 268, 368]) {
-      ctx.fillStyle = "#F6E5C5";
+    ctx.fillStyle = "#405468";
+    ctx.fillRect(244, 60, 24, 452);
+    seam(ctx, 244, 60, 244, 512, "#2A3A4A", 4);
+    seam(ctx, 268, 60, 268, 512, "#2A3A4A", 4);
+    for (const y of [168, 268, 368, 452]) {
+      ctx.fillStyle = "#E8E2D2";
       ctx.beginPath();
-      ctx.arc(256, y, 10, 0, Math.PI * 2);
+      ctx.arc(256, y, 9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "#6E5332";
+      ctx.strokeStyle = "#7E8898";
       ctx.lineWidth = 3;
       ctx.stroke();
     }
     // Chest pocket.
-    ctx.strokeStyle = "rgba(30,20,20,0.65)";
+    ctx.strokeStyle = "rgba(24,32,42,0.55)";
     ctx.lineWidth = 5;
     ctx.strokeRect(318, 206, 96, 88);
     ctx.fillStyle = "rgba(0,0,0,0.22)";
@@ -1007,47 +1034,46 @@ export const makeTorsoTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.fillStyle = "rgba(50, 27, 4, 0.25)";
     ctx.fillRect(0, 488, 512, 24);
   } else if (kind === "wizard") {
-    verticalGradient(ctx, 512, "#3D2E86", "#241A59");
-    // Starry robe.
-    const rng = mulberry32(553);
-    for (let i = 0; i < 34; i++) {
-      const x = 26 + rng() * 460;
-      const y = 30 + rng() * 450;
-      const r = 2 + rng() * 4;
-      ctx.fillStyle = rng() > 0.5 ? "rgba(255, 218, 130, 0.8)" : "rgba(150, 210, 255, 0.6)";
+    // Mr. Vance: plain brown knit sweater (no star robe, no runes).
+    verticalGradient(ctx, 512, "#7A5232", "#55361F");
+    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    ctx.fillRect(0, 0, 34, 512);
+    ctx.fillRect(478, 0, 34, 512);
+    // Knit ribbing.
+    ctx.strokeStyle = "rgba(40, 22, 10, 0.22)";
+    ctx.lineWidth = 3;
+    for (let x = 44; x < 480; x += 18) {
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Gold front trim.
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(178, 0, 22, 512);
-    ctx.fillRect(312, 0, 22, 512);
-    ctx.fillStyle = "#F4D27E";
-    ctx.fillRect(178, 0, 6, 512);
-    ctx.fillRect(312, 0, 6, 512);
-    // Rune circles down the middle.
-    const runeY = [128, 230, 424];
-    for (const y of runeY) {
-      ctx.strokeStyle = "#F0C86C";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(256, y, 38, 0, Math.PI * 2);
+      ctx.moveTo(x, 64);
+      ctx.lineTo(x, 456);
       ctx.stroke();
-      ctx.fillStyle = "#9FD8FF";
-      ctx.beginPath();
-      ctx.arc(256, y, 12, 0, Math.PI * 2);
-      ctx.fill();
     }
-    // Belt and buckle.
-    ctx.fillStyle = "#7C4B22";
-    ctx.fillRect(0, 318, 512, 26);
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(222, 310, 68, 42);
-    ctx.fillStyle = "#3A2412";
-    ctx.fillRect(238, 322, 36, 18);
-    ctx.fillStyle = "rgba(0,0,0,0.26)";
-    ctx.fillRect(0, 486, 512, 26);
+    // Crew neck rib.
+    ctx.fillStyle = "#4A2E1A";
+    ctx.beginPath();
+    ctx.moveTo(190, 0);
+    ctx.quadraticCurveTo(256, 88, 322, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#8A6240";
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(186, 0);
+    ctx.quadraticCurveTo(256, 96, 326, 0);
+    ctx.stroke();
+    // Ribbed hem.
+    ctx.fillStyle = "#4A2E1A";
+    ctx.fillRect(0, 452, 512, 60);
+    ctx.strokeStyle = "rgba(20, 12, 6, 0.4)";
+    ctx.lineWidth = 3;
+    for (let x = 10; x < 512; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 456);
+      ctx.lineTo(x, 510);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+    ctx.fillRect(0, 500, 512, 12);
   } else {
     // Generic blue tunic torso.
     verticalGradient(ctx, 512, "#3C7CC4", "#235A9F");
@@ -1071,21 +1097,25 @@ export const makeArmTexture = (kind: CharacterKind): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(256, 512);
 
   if (kind === "hero") {
-    verticalGradient(ctx, 512, "#3474C9", "#1B468F");
-    ctx.fillStyle = "rgba(255,255,255,0.13)";
+    // Navy pajama sleeve with a pale cuff band.
+    verticalGradient(ctx, 512, "#2F4478", "#1A2A50");
+    ctx.fillStyle = "rgba(255,255,255,0.09)";
     ctx.fillRect(0, 0, 10, 512);
-    // White cuff with gold stripe.
-    ctx.fillStyle = "#F2EEE6";
-    ctx.fillRect(0, 416, 256, 96);
-    ctx.fillStyle = "#D6CFC2";
+    ctx.fillStyle = "#E6E2D8";
+    ctx.fillRect(0, 410, 256, 14);
+    ctx.fillStyle = "#22335C";
+    ctx.fillRect(0, 424, 256, 88);
+    ctx.fillStyle = "#B9B2A4";
     ctx.fillRect(0, 492, 256, 20);
-    ctx.fillStyle = "#D9A84A";
-    ctx.fillRect(0, 402, 256, 10);
-    ctx.strokeStyle = "#A8A092";
-    ctx.lineWidth = 3;
-    ctx.setLineDash([10, 6]);
-    ctx.strokeRect(10, 426, 236, 66);
-    ctx.setLineDash([]);
+    // Small pale hand.
+    ctx.fillStyle = "#E8BE93";
+    ctx.fillRect(36, 436, 184, 54);
+    ctx.strokeStyle = "rgba(120, 80, 50, 0.4)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(128, 450);
+    ctx.lineTo(128, 480);
+    ctx.stroke();
   } else if (kind === "mage") {
     verticalGradient(ctx, 512, "#F6EFE2", "#DCCFBB");
     ctx.fillStyle = "#CDBFA9";
@@ -1104,18 +1134,21 @@ export const makeArmTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.lineTo(128, 480);
     ctx.stroke();
   } else if (kind === "scholar") {
-    plaid(ctx, 256, 512, "#A32822", "rgba(20, 27, 48, 0.72)", "#F0C37E");
-    ctx.fillStyle = "#26232B";
-    ctx.fillRect(0, 412, 256, 100);
-    ctx.fillStyle = "#F0E2D2";
-    ctx.fillRect(22, 438, 212, 64);
-    ctx.fillStyle = "#D2C0AA";
-    ctx.fillRect(22, 488, 212, 14);
-    ctx.strokeStyle = "rgba(120, 86, 62, 0.55)";
+    // Matching plain shirt sleeve with a bare hand.
+    verticalGradient(ctx, 512, "#4E6278", "#35485C");
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(0, 0, 10, 512);
+    ctx.fillStyle = "#E2D6C0";
+    ctx.fillRect(0, 408, 256, 14);
+    ctx.fillStyle = "#3A4C60";
+    ctx.fillRect(0, 422, 256, 90);
+    ctx.fillStyle = "#E4B88E";
+    ctx.fillRect(30, 436, 196, 56);
+    ctx.strokeStyle = "rgba(120, 80, 50, 0.45)";
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(128, 450);
-    ctx.lineTo(128, 484);
+    ctx.lineTo(128, 480);
     ctx.stroke();
   } else if (kind === "knight") {
     const gold = ctx.createLinearGradient(0, 0, 256, 0);
@@ -1140,27 +1173,35 @@ export const makeArmTexture = (kind: CharacterKind): THREE.CanvasTexture => {
       ctx.fillRect(x, 430, 6, 56);
     }
   } else if (kind === "wizard") {
-    verticalGradient(ctx, 512, "#3D2E86", "#241A59");
-    const rng = mulberry32(812);
-    for (let i = 0; i < 16; i++) {
-      ctx.fillStyle = "rgba(255, 218, 130, 0.7)";
+    // Brown sweater sleeve with ribbed cuff and a bare hand.
+    verticalGradient(ctx, 512, "#7E5636", "#583921");
+    ctx.fillStyle = "rgba(0,0,0,0.14)";
+    ctx.fillRect(0, 0, 10, 512);
+    ctx.strokeStyle = "rgba(40, 22, 10, 0.22)";
+    ctx.lineWidth = 3;
+    for (let x = 14; x < 256; x += 18) {
       ctx.beginPath();
-      ctx.arc(20 + rng() * 216, 20 + rng() * 360, 2 + rng() * 3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(x, 30);
+      ctx.lineTo(x, 388);
+      ctx.stroke();
     }
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(0, 380, 256, 18);
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(0, 398, 256, 114);
-    ctx.fillStyle = "#F4D27E";
-    ctx.fillRect(0, 398, 256, 8);
+    ctx.fillStyle = "#4A2E1A";
+    ctx.fillRect(0, 380, 256, 44);
+    ctx.strokeStyle = "rgba(20, 12, 6, 0.4)";
+    ctx.lineWidth = 3;
+    for (let x = 8; x < 256; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 384);
+      ctx.lineTo(x, 422);
+      ctx.stroke();
+    }
     // Skin hand.
     ctx.fillStyle = "#E9C8A8";
-    ctx.fillRect(32, 428, 192, 60);
+    ctx.fillRect(38, 430, 180, 58);
     ctx.strokeStyle = "rgba(120, 80, 50, 0.45)";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(128, 442);
+    ctx.moveTo(128, 444);
     ctx.lineTo(128, 474);
     ctx.stroke();
   } else {
@@ -1178,27 +1219,20 @@ export const makeLegTexture = (kind: CharacterKind): THREE.CanvasTexture => {
   const { canvas, ctx } = makeCanvas(256, 512);
 
   if (kind === "hero") {
-    verticalGradient(ctx, 512, "#2C344A", "#181D2B");
-    ctx.fillStyle = "rgba(255,255,255,0.07)";
-    ctx.fillRect(22, 0, 26, 390);
-    seam(ctx, 128, 0, 128, 390, "rgba(0,0,0,0.25)", 5);
-    // White sneakers.
-    ctx.fillStyle = "#F1EEE7";
-    ctx.fillRect(0, 404, 256, 108);
-    ctx.fillStyle = "#D5CEC2";
-    ctx.fillRect(0, 486, 256, 26);
-    ctx.fillStyle = "#2F6FC6";
-    ctx.fillRect(0, 404, 256, 12);
-    ctx.strokeStyle = "#A9A299";
-    ctx.lineWidth = 5;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(72, 430 + i * 20);
-      ctx.lineTo(184, 430 + i * 20);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#D9A84A";
+    // Navy pajama pants with soft house socks.
+    verticalGradient(ctx, 512, "#263A68", "#14213E");
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(22, 0, 24, 392);
+    seam(ctx, 128, 0, 128, 392, "rgba(0,0,0,0.25)", 5);
+    ctx.fillStyle = "#E6E2D8";
     ctx.fillRect(0, 388, 256, 8);
+    // Soft grey-blue socks/slippers.
+    ctx.fillStyle = "#AEB6C6";
+    ctx.fillRect(0, 400, 256, 112);
+    ctx.fillStyle = "#8E97AA";
+    ctx.fillRect(0, 486, 256, 26);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(0, 404, 256, 10);
   } else if (kind === "mage") {
     verticalGradient(ctx, 512, "#28443F", "#172B29");
     ctx.fillStyle = "rgba(255,255,255,0.06)";
@@ -1217,16 +1251,17 @@ export const makeLegTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.fillStyle = "rgba(255,255,255,0.08)";
     ctx.fillRect(28, 398, 16, 82);
   } else if (kind === "scholar") {
-    verticalGradient(ctx, 512, "#2A2D3A", "#171922");
+    // Dark trousers and brown shoes.
+    verticalGradient(ctx, 512, "#33363F", "#1C1E26");
     ctx.fillStyle = "rgba(255,255,255,0.06)";
     ctx.fillRect(24, 0, 22, 380);
     seam(ctx, 128, 0, 128, 390, "rgba(0,0,0,0.3)", 5);
-    ctx.fillStyle = "#14151B";
-    ctx.fillRect(0, 400, 256, 112);
-    ctx.fillStyle = "#F1EEE6";
+    ctx.fillStyle = "#4A3220";
+    ctx.fillRect(0, 396, 256, 116);
+    ctx.fillStyle = "#2C1C10";
     ctx.fillRect(0, 486, 256, 26);
-    ctx.fillStyle = "#8F969F";
-    ctx.fillRect(0, 400, 256, 10);
+    ctx.fillStyle = "rgba(255,255,255,0.1)";
+    ctx.fillRect(0, 398, 256, 10);
   } else if (kind === "knight") {
     verticalGradient(ctx, 512, "#25365F", "#151F3C");
     ctx.fillStyle = "rgba(255,255,255,0.07)";
@@ -1257,19 +1292,26 @@ export const makeLegTexture = (kind: CharacterKind): THREE.CanvasTexture => {
     ctx.fillStyle = "#241811";
     ctx.fillRect(0, 488, 256, 24);
   } else if (kind === "wizard") {
-    verticalGradient(ctx, 512, "#302464", "#1B143C");
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    ctx.fillRect(22, 0, 20, 366);
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(0, 372, 256, 12);
-    ctx.fillStyle = "#5E3A24";
+    // Grey trousers and dark leather shoes.
+    verticalGradient(ctx, 512, "#4E525C", "#30333C");
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fillRect(22, 0, 20, 380);
+    seam(ctx, 128, 0, 128, 386, "rgba(0,0,0,0.28)", 5);
+    ctx.fillStyle = "#3A2418";
     ctx.fillRect(0, 384, 256, 128);
-    ctx.fillStyle = "#3E2516";
+    ctx.fillStyle = "#24150D";
     ctx.fillRect(0, 486, 256, 26);
-    ctx.fillStyle = "#D8A94B";
-    ctx.fillRect(86, 404, 84, 24);
-    ctx.fillStyle = "#3E2516";
-    ctx.fillRect(98, 410, 60, 12);
+    ctx.fillStyle = "rgba(255,255,255,0.1)";
+    ctx.fillRect(0, 386, 256, 10);
+    // Shoelace hints.
+    ctx.strokeStyle = "rgba(210, 180, 130, 0.45)";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(84, 414 + i * 16);
+      ctx.lineTo(172, 414 + i * 16);
+      ctx.stroke();
+    }
   } else {
     verticalGradient(ctx, 512, "#3BA348", "#257833");
     ctx.fillStyle = "rgba(255,255,255,0.11)";

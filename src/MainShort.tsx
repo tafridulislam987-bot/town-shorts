@@ -37,16 +37,16 @@ const CameraRig: React.FC = () => {
     cameraLerp(shot.lookFrom[1], shot.lookTo[1], eased),
     cameraLerp(shot.lookFrom[2], shot.lookTo[2], eased),
   ];
-  // 3-frame impact shake on stomp beats (decays over four frames).
+  // 3-frame impact shake on stomp beats: +-0.018 m X, +-0.035 m Y, decaying to zero.
   if (shot.shake > 0) {
     const span = shot.endFrame - shot.startFrame;
     const hit = shot.startFrame + Math.floor(span * (shot.beat === "stomp" ? 0.4 : 0.2));
     const d = frame - hit;
-    if (d >= 0 && d <= 4) {
-      const k = shot.shake * (1 - d / 5);
-      pos[0] += (d % 2 === 0 ? 1 : -1) * 0.07 * k;
-      pos[1] += (d % 2 === 0 ? -1 : 1) * 0.055 * k;
-      look[0] += (d % 2 === 0 ? -1 : 1) * 0.035 * k;
+    if (d >= 0 && d <= 3) {
+      const k = shot.shake * (1 - d / 4);
+      pos[0] += (d % 2 === 0 ? 1 : -1) * 0.018 * k;
+      pos[1] += (d % 2 === 0 ? -1 : 1) * 0.035 * k;
+      look[1] += (d % 2 === 0 ? -1 : 1) * 0.02 * k;
     }
   }
   activeCamera.position.set(pos[0], pos[1], pos[2]);

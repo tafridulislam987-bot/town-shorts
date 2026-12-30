@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { FPS } from "../styleConfig";
 import type { SceneProps } from "./setsHouse";
-import { Baseboard, DoorFrame, DressedCharacter, FramedArt, JETT_DEF, SwitchPlate, VANCE_DEF } from "./actors";
+import { Baseboard, DoorFrame, DressedCharacter, FramedArt, JETT_DEF, MOM_DEF, SwitchPlate, VANCE_DEF } from "./actors";
 import { BootPrint, ContactShadow, Drift, Glow, Instanced, LightShaft, Pine, WindowPane, makeGrassClumpGeometry, type V3, type Xf } from "./world";
 import { mulberry32 } from "./utils";
 import {
@@ -26,11 +26,10 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
   const floorTex = useMemo(() => makeWoodPlankTexture("#5A3A24", "#33200F", "#7C5634"), []);
   const wallTex = useMemo(() => makeWallpaperTexture("#2E3A5A", "#3E4C72"), []);
   const t = frame / FPS;
-  const sweep = Math.sin(t * 3.8);
-  // Broom bristles sweep a wide side-to-side arc across the floor, pushing the prints aside.
+  const sweep = Math.sin(t * 2 * Math.PI * 2.2);
+  // Broom bristles sweep a wide side-to-side arc at 2.2 Hz across the glowing prints.
   const broomX = 0.5 + sweep * 0.5;
-  const broomZ = -0.3 + Math.cos(t * 3.8) * 0.22;
-  const printShift = sweep * 0.11;
+  const broomZ = -0.3 + Math.cos(t * 2 * Math.PI * 2.2) * 0.22;
   return (
     <group>
       <color attach="background" args={["#101A30"]} />
@@ -89,16 +88,14 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
       {/* MR. VANCE: angry, sweeping. His left arm is parented inside the torso
           shoulder socket and the broom is parented to his right hand (Cast.tsx). */}
       <DressedCharacter def={VANCE_DEF} position={[-0.35, 0, -0.9]} rotationY={0.12} frame={frame} expression={shot.expression} idle={0.7} />
-      {/* broom contact shadow + swept dust */}
+      {/* broom contact shadow on the wood floor */}
       <ContactShadow position={[broomX, 0.008, broomZ]} size={[1.0, 0.75]} opacity={0.55} />
-      <Drift frame={frame} center={[broomX, 0.18, broomZ]} area={[0.7, 0, 0.5]} yRange={[0.03, 0.75]} count={12} seed={19} fall={-0.4} sway={0.25} size={0.045} color="#D8C8A8" opacity={0.5} additive />
 
-      {/* dusty boot prints being swept off the floor */}
-      {[[0.28, 0.16], [0.66, 0.3], [0.2, 0.52], [0.6, 0.7], [0.34, 0.94]].map(([x, z], i) => (
-        <BootPrint key={i} position={[x + printShift * (1 + i * 0.3), 0.016, z]} rotationY={0.25 + i * 0.12} scale={1.05} color="#1E1408" opacity={0.85 - i * 0.08} />
+      {/* three stubborn glowing amber boot prints on the wood floor: they stay lit */}
+      {[[0.26, 0.18, "L"], [0.62, 0.42, "R"], [0.34, 0.7, "L"]].map(([x, z, side], i) => (
+        <BootPrint key={i} position={[x as number, 0.016, z as number]} rotationY={0.3 + i * 0.14} scale={1.0} side={side as "L" | "R"} color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
       ))}
       <ContactShadow position={[-0.35, 0.006, -0.9]} size={[1.2, 1.2]} opacity={0.5} />
-      <Drift frame={frame} center={[0.4, 0.7, -0.2]} area={[2.2, 0, 1.8]} yRange={[0.1, 1.8]} count={12} seed={23} fall={0.08} sway={0.3} size={0.04} color="#FFD9A0" opacity={0.45} additive />
 
       {/* lighting: cool slate fill + soft warm practicals (kept low so the face reads) */}
       <hemisphereLight color="#6A82C8" groundColor="#3A2E2A" intensity={0.64} />
@@ -112,7 +109,7 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
 // ===========================================================================
 // vance_yard_broom — bright golden morning yard, splatted grass, fence, trees
 // ===========================================================================
-export const VanceYardBroom: React.FC<SceneProps> = ({ frame }) => {
+export const VanceYardBroom: React.FC<SceneProps> = () => {
   const grassTex = useMemo(() => {
     const tex = makeSplatGrassTexture("morning");
     tex.repeat.set(13, 13);
@@ -230,60 +227,59 @@ export const VanceYardBroom: React.FC<SceneProps> = ({ frame }) => {
       <ContactShadow position={[4.6, 0.006, -4.2]} size={[3.2, 2.8]} opacity={0.4} />
       <ContactShadow position={[0, 0.006, -5.3]} size={[19, 1.3]} opacity={0.42} />
 
-      {/* SNAPPED WOODEN BROOM: two thick handle halves + layered flat bristle head */}
+      {/* SNAPPED WOODEN BROOM: one 0.72 m and one 0.62 m half resting flat on the grass,
+          splintered ends, rope collar and a flat straw head that touches the ground */}
       <group>
-        {/* half A: long handle, splintered at both ends */}
-        <mesh position={[-0.47, 0.06, 0.55]} rotation={[0, 0.475, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.052, 0.058, 1.18, 12]} />
-          <meshStandardMaterial color="#7A4A2C" roughness={0.75} />
+        {/* half A: 0.72 m handle lying flat, splintered at both ends */}
+        <mesh position={[-0.26, 0.042, 0.5]} rotation={[0, 0.475, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.03, 0.034, 0.72, 12]} />
+          <meshStandardMaterial color="#8A5A34" roughness={0.78} />
         </mesh>
-        <mesh position={[-1.04, 0.06, 0.82]} rotation={[0, 0.475, -Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.05, 0.17, 6]} />
+        <mesh position={[-0.63, 0.042, 0.68]} rotation={[0, 0.475, -Math.PI / 2]} castShadow>
+          <coneGeometry args={[0.029, 0.11, 6]} />
+          <meshStandardMaterial color="#C8A878" roughness={0.9} />
+        </mesh>
+        <mesh position={[0.11, 0.042, 0.33]} rotation={[0, 0.475, Math.PI / 2]} castShadow>
+          <coneGeometry args={[0.032, 0.12, 6]} />
           <meshStandardMaterial color="#B89A6A" roughness={0.9} />
         </mesh>
-        <mesh position={[0.07, 0.06, 0.28]} rotation={[0, 0.475, Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.048, 0.16, 6]} />
-          <meshStandardMaterial color="#B89A6A" roughness={0.9} />
+        {/* half B: 0.62 m shaft, splintered break, rope collar and the straw head */}
+        <mesh position={[0.42, 0.038, 0.3]} rotation={[0, -0.36, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.03, 0.034, 0.62, 12]} />
+          <meshStandardMaterial color="#8A5A34" roughness={0.78} />
         </mesh>
-        {/* half B: short shaft, splintered break, collar and flat layered bristle head */}
-        <mesh position={[0.42, 0.06, 0.36]} rotation={[0, -0.36, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.05, 0.055, 0.72, 12]} />
-          <meshStandardMaterial color="#7A4A2C" roughness={0.75} />
+        <mesh position={[0.08, 0.038, 0.18]} rotation={[0, 2.78, -Math.PI / 2]} castShadow>
+          <coneGeometry args={[0.029, 0.11, 6]} />
+          <meshStandardMaterial color="#C8A878" roughness={0.9} />
         </mesh>
-        <mesh position={[0.05, 0.06, 0.215]} rotation={[0, 2.78, -Math.PI / 2]} castShadow>
-          <coneGeometry args={[0.048, 0.15, 6]} />
-          <meshStandardMaterial color="#B89A6A" roughness={0.9} />
+        <mesh position={[0.74, 0.045, 0.42]} rotation={[0, -0.36, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.055, 0.065, 0.16, 12]} />
+          <meshStandardMaterial color="#3A2A1A" roughness={0.85} />
         </mesh>
-        <mesh position={[0.8, 0.06, 0.5]} rotation={[0, -0.36, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.1, 0.11, 0.16, 12]} />
-          <meshStandardMaterial color="#3A2A1A" roughness={0.8} />
-        </mesh>
-        {/* bristle head: fan of flattened straw slabs lying on the dirt */}
-        <group position={[0.86, 0.035, 0.525]} rotation={[0, -0.36, 0]}>
+        {/* flat straw head: thin slats lying on the grass, nothing floats */}
+        <group position={[0.8, 0.022, 0.44]} rotation={[0, -0.36, 0]}>
           {[-2, -1, 0, 1, 2].map((i) => (
-            <mesh key={i} position={[0.3 + (i % 2 === 0 ? 0.02 : 0), 0.016 + Math.abs(i) * 0.011, i * 0.038]} rotation={[0, i * 0.085, 0]} castShadow>
-              <boxGeometry args={[0.56 - Math.abs(i) * 0.05, 0.024, 0.115]} />
+            <mesh key={i} position={[0.26 + (i % 2 === 0 ? 0.02 : 0), 0.01 + Math.abs(i) * 0.006, i * 0.034]} rotation={[0, i * 0.085, 0]} castShadow>
+              <boxGeometry args={[0.48 - Math.abs(i) * 0.05, 0.016, 0.095]} />
               <meshStandardMaterial color={i % 2 === 0 ? "#D8B25C" : "#C6A04A"} roughness={0.92} />
             </mesh>
           ))}
-          <mesh position={[0.14, 0.058, 0]} rotation={[0, 0.02, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.03, 0.2]} />
+          <mesh position={[0.11, 0.03, 0]} rotation={[0, 0.02, 0]} castShadow>
+            <boxGeometry args={[0.22, 0.022, 0.17]} />
             <meshStandardMaterial color="#E2C070" roughness={0.92} />
           </mesh>
-          <mesh position={[0.07, 0.062, 0]}>
-            <boxGeometry args={[0.05, 0.075, 0.23]} />
+          <mesh position={[0.05, 0.034, 0]}>
+            <boxGeometry args={[0.04, 0.05, 0.19]} />
             <meshStandardMaterial color="#3A2A1A" roughness={0.85} />
           </mesh>
         </group>
         <Instanced geo={geoStraw} mat={matStraw} items={straws} shadow={false} />
-        <ContactShadow position={[-0.5, 0.006, 0.52]} size={[1.5, 0.55]} opacity={0.5} />
-        <ContactShadow position={[0.5, 0.006, 0.32]} size={[1.0, 0.55]} opacity={0.5} />
-        <ContactShadow position={[0.95, 0.006, 0.18]} size={[1.2, 0.8]} opacity={0.5} />
+        <ContactShadow position={[-0.28, 0.006, 0.5]} size={[1.1, 0.4]} opacity={0.5} />
+        <ContactShadow position={[0.42, 0.006, 0.3]} size={[0.9, 0.4]} opacity={0.5} />
+        <ContactShadow position={[0.9, 0.006, 0.2]} size={[1.1, 0.7]} opacity={0.5} />
       </group>
 
-      {/* soft golden motes + sun haze */}
-      <Drift frame={frame} center={[0, 0, 0]} area={[14, 0, 9]} yRange={[0.3, 5]} count={22} seed={27} fall={0.2} sway={1.1} size={0.05} color="#FFE0B0" opacity={0.3} />
-      <Drift frame={frame} center={[-0.5, 0, -2.5]} area={[10, 0, 4]} yRange={[0.4, 4]} count={10} seed={37} fall={0.15} sway={0.8} size={0.045} color="#F2B45C" opacity={0.28} />
+      {/* soft sun haze (no drifting bokeh dots in daylight) */}
       <LightShaft from={[9, 10, -12]} to={[0.5, 0.05, 0.5]} radius={2.6} color="#FFE9B8" opacity={0.045} />
 
       {/* golden morning lighting */}
@@ -309,17 +305,16 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
     for (let x = -9; x <= 9; x += 0.36) p.push({ p: [x, 0.57, -8.6], s: 1 });
     return p;
   }, []);
-  const snowPrints: Array<{ p: V3; rot: number }> = [
-    { p: [-1.2, 0.105, -5.0], rot: 1.2 },
-    { p: [-0.55, 0.105, -5.35], rot: 0.7 },
-    { p: [0.2, 0.105, -5.5], rot: 0.1 },
-    { p: [0.95, 0.105, -5.35], rot: -0.6 },
-    { p: [1.45, 0.105, -5.95], rot: -1.3 },
-    { p: [0.95, 0.105, -6.6], rot: -2.2 },
-    { p: [0.05, 0.105, -6.95], rot: -3.0 },
-    { p: [-0.9, 0.105, -6.7], rot: -3.6 },
+  // Six glowing amber boot prints directly outside the glass: four pace
+  // left-to-right across the moonlit snow, the final pair turns to face the window.
+  const snowPrints: Array<{ p: V3; rot: number; side: "L" | "R" }> = [
+    { p: [-0.5, 0.104, -2.78], rot: Math.PI / 2 + 0.06, side: "L" },
+    { p: [-0.22, 0.104, -2.62], rot: Math.PI / 2 - 0.05, side: "R" },
+    { p: [0.08, 0.104, -2.8], rot: Math.PI / 2 + 0.05, side: "L" },
+    { p: [0.36, 0.104, -2.64], rot: Math.PI / 2 - 0.06, side: "R" },
+    { p: [0.47, 0.104, -2.5], rot: 0.12, side: "L" },
+    { p: [0.22, 0.104, -2.46], rot: -0.1, side: "R" },
   ];
-  const moonT = frame / FPS;
   return (
     <group>
       <color attach="background" args={["#0A1024"]} />
@@ -358,9 +353,9 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
       <Pine position={[5.0, 0.1, -10.4]} height={6.0} radius={1.4} color="#1C2C40" snow shadow={false} />
       <Pine position={[-0.4, 0.1, -12.6]} height={7.2} radius={1.7} color="#182638" snow shadow={false} />
       <Pine position={[3.4, 0.1, -12.8]} height={6.6} radius={1.6} color="#182638" snow shadow={false} />
-      {/* dark indented boot prints circling in the snow */}
+      {/* glowing amber boot prints pacing in the snow outside the window */}
       {snowPrints.map((s, i) => (
-        <BootPrint key={i} position={s.p} rotationY={s.rot} scale={1.35} side={i % 2 === 0 ? "L" : "R"} color="#4E6684" emissive="#0A1424" emissiveIntensity={0.3} />
+        <BootPrint key={i} position={s.p} rotationY={s.rot} scale={1.25} side={s.side} color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
       ))}
       {/* volumetric moonlight + falling snow */}
       <LightShaft from={[2.6, 4.4, -14]} to={[-0.6, 0.12, -4.2]} radius={2.4} color="#9FBFFF" opacity={0.04} />
@@ -485,8 +480,6 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
       <directionalLight position={[3, 5, -12]} color="#9FBFFF" intensity={1.05} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} shadow-camera-far={34} />
       <pointLight position={[-0.95, 1.6, 1.4]} color="#FFB45C" intensity={1.9} distance={9} decay={2} />
       <Glow position={[-1.7, 1.1, 0.3]} size={[1.6, 1.6]} rgb="255,180,95" opacity={0.2} />
-      {/* subtle drifting dust in the moon shaft */}
-      <Drift frame={frame} center={[0, 0, 1.0]} area={[2.6, 0, 2.0]} yRange={[0.2, 2.2]} count={10} seed={53} fall={0.05} sway={0.25} size={0.03} color={moonT > 0 ? "#BFD4FF" : "#BFD4FF"} opacity={0.5} additive />
     </group>
   );
 };
@@ -505,9 +498,9 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
   const beat = shot.beat;
 
   const isGust = beat === "gust_ots" || beat === "gust_curtains";
-  const curtainSwing = isGust ? Math.sin(t * 11) * (0.35 + 0.35 * progress) : Math.sin(t * 1.6) * 0.04;
+  const curtainSwing = isGust ? Math.sin(t * 8.5) * (0.28 + 0.21 * progress) : Math.sin(t * 1.6) * 0.04;
   const closedDoor = beat === "door_gap" || beat === "door_pause" || beat === "door_pass" || beat === "door_pass_fast" || beat === "room_wide";
-  const doorOpen = beat === "door_creak" ? 0.06 + progress * 1.08 : closedDoor ? 0 : 1.12;
+  const doorOpen = beat === "door_creak" ? progress * 1.0 : closedDoor ? 0 : 1.0;
   const showPrints = beat === "dents_low" || beat === "dents_close" || beat === "topdown_1" || beat === "topdown_2" || beat === "topdown_wide" || beat === "shift_step" || beat === "empty_air" || beat === "gust_ots" || beat === "door_pass_fast" || beat === "mattress_groan" || beat === "boards_creak";
   const printShift = beat === "shift_step" ? progress * 0.16 : 0;
   const showPhoto = beat === "bed_sad" || beat === "bed_sad_cu" || beat === "photo";
@@ -530,14 +523,16 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
     return [];
   })();
 
+  // Gust: curtains billow sideways with a damped wave up to 28 degrees (0.49 rad).
   const curtainBlow = isGust
-    ? (side: number) => [0.15 + 0.55 * progress, side * (curtainSwing + 0.45 * progress), Math.sin(t * 8 + side) * 0.25] as V3
-    : (side: number) => [0.05 + Math.abs(curtainSwing) * 0.3, side * curtainSwing, 0] as V3;
+    ? (side: number) => [0.06 + 0.16 * progress, side * 0.14 * progress, Math.max(-0.49, Math.min(0.49, side * (0.3 * progress + curtainSwing)))] as V3
+    : (side: number) => [0.03, 0, side * curtainSwing * 0.4] as V3;
 
+  // Arms stay forward and tucked in so they never clip the mattress edges.
   const jettPose = useMemo(() => {
-    if (showPhoto) return { headRotX: 0.14, leftArmRotX: -1.02, leftArmRotZ: 0.36, rightArmRotX: -1.02, rightArmRotZ: -0.36 };
-    if (beat === "blanket_up") return { headRotX: 0.06, leftArmRotX: -0.72, leftArmRotZ: 0.2, rightArmRotX: -0.72, rightArmRotZ: -0.2 };
-    if (beat === "bed_smile" || beat === "bed_familiar") return { headRotX: -0.05, headRotY: Math.sin(t * 1.3) * 0.1, leftArmRotX: -0.24, leftArmRotZ: 0.08, rightArmRotX: -0.24, rightArmRotZ: -0.08 };
+    if (showPhoto) return { headRotX: 0.14, leftArmRotX: -1.04, leftArmRotZ: 0.1, rightArmRotX: -1.04, rightArmRotZ: -0.1 };
+    if (beat === "blanket_up") return { headRotX: 0.06, leftArmRotX: -0.5, leftArmRotZ: 0.04, rightArmRotX: -0.5, rightArmRotZ: -0.04 };
+    if (beat === "bed_smile" || beat === "bed_familiar") return { headRotX: -0.05, headRotY: Math.sin(t * 1.3) * 0.1, leftArmRotX: -0.16, leftArmRotZ: 0.03, rightArmRotX: -0.16, rightArmRotZ: -0.03 };
     return undefined;
   }, [beat, showPhoto, t]);
 
@@ -762,15 +757,37 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
         </>
       )}
 
-      {/* indented dark work-boot prints on the carpet: heels by the bedframe (x 0.37), toes toward the doorway (+x) */}
+      {/* glowing amber work-boot prints on the carpet: heels by the bedframe (x 0.24),
+          toes toward the doorway (+x), parallel side-by-side with a +-0.11 m offset */}
       {showPrints && (
         <group>
-          <BootPrint position={[0.62 + printShift, 0.02, -1.15]} rotationY={Math.PI / 2 + 0.03} scale={1.34} side="R" color="#0E0B12" />
-          <BootPrint position={[0.62 + printShift, 0.02, -0.62]} rotationY={Math.PI / 2 - 0.04} scale={1.34} side="L" color="#0E0B12" opacity={beat === "dents_low" || beat === "dents_close" ? Math.min(1, 0.45 + progress * 0.7) : 1} />
-          {beat === "topdown_1" && (
-            <BootPrint position={[1.82, 0.02, -0.95]} rotationY={Math.PI / 2 + 0.05} scale={1.2} side="R" color="#0E0B12" opacity={Math.min(1, progress * 1.4)} />
+          {(beat === "dents_low" || beat === "dents_close") &&
+            [
+              { x: 1.92, z: -0.86 },
+              { x: 1.3, z: -1.0 },
+              { x: 0.86, z: -0.78 },
+              { x: 0.4, z: -0.9 },
+            ].map((p, i) => (
+              <BootPrint
+                key={`dent-${i}`}
+                position={[p.x + printShift, 0.02, p.z]}
+                rotationY={Math.PI / 2 + (i % 2 === 0 ? 0.04 : -0.04)}
+                scale={1.0}
+                side={i % 2 === 0 ? "R" : "L"}
+                color="#3A1E08"
+                emissive="#FFB347"
+                emissiveIntensity={1.4}
+                glow
+                opacity={Math.min(1, Math.max(0.12, progress * 1.7 - i * 0.26))}
+              />
+            ))}
+          {(beat === "topdown_1" || beat === "topdown_2" || beat === "topdown_wide" || beat === "shift_step" || beat === "empty_air" || beat === "gust_ots" || beat === "door_pass_fast" || beat === "mattress_groan" || beat === "boards_creak") && (
+            <>
+              <BootPrint position={[0.4 + printShift, 0.02, -1.01]} rotationY={Math.PI / 2 + 0.03} scale={1.0} side="R" color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
+              <BootPrint position={[0.4 + printShift, 0.02, -0.79]} rotationY={Math.PI / 2 - 0.04} scale={1.0} side="L" color="#3A1E08" emissive="#FFB347" emissiveIntensity={1.4} glow />
+            </>
           )}
-          <ContactShadow position={[0.62 + printShift, 0.018, -0.88]} size={[0.9, 1.4]} opacity={0.35} />
+          <ContactShadow position={[0.4 + printShift, 0.018, -0.9]} size={[0.5, 0.62]} opacity={0.3} />
         </group>
       )}
 
@@ -792,106 +809,223 @@ export const Bedroom: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       <directionalLight position={[2.4, 2.6, 1.6]} color="#C8D8FF" intensity={0.7} />
       <pointLight position={[0.9, 1.8, 1.3]} color="#7F9AE0" intensity={1.9} distance={10} decay={2} />
       <pointLight position={[-1.1, 1.8, -1.45]} color="#8FA8E8" intensity={1.5} distance={8} decay={2} />
-      <Drift frame={frame} center={[0.3, 0.9, -0.5]} area={[3.2, 0, 3.4]} yRange={[0.2, 2.2]} count={12} seed={63} fall={0.04} sway={isGust ? 0.6 : 0.2} size={0.035} color="#BFD4FF" opacity={0.45} additive />
     </group>
   );
 };
 
 // ===========================================================================
-// doorknob — tight beat on the brass knob turning on a real framed door
+// mom_room — dim downstairs bedroom, Mom asleep under dark covers (never skipped)
+// ===========================================================================
+export const MomRoom: React.FC<SceneProps> = () => {
+  const floorTex = useMemo(() => makeWoodPlankTexture("#3A2A20", "#1E1410", "#5A4030"), []);
+  const wallTex = useMemo(() => makeWallpaperTexture("#1C2440", "#2A3456"), []);
+  const woodTex = useMemo(() => makeWoodPlankTexture("#4A3222", "#2A1A10", "#6A4A30"), []);
+  const pillowTex = useMemo(() => makePlasterTexture("#D8D0C4", "#E8E0D2"), []);
+  return (
+    <group>
+      <color attach="background" args={["#070B1A"]} />
+      {/* floor, ceiling, walls */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.3]} receiveShadow>
+        <planeGeometry args={[4.6, 5.0]} />
+        <meshStandardMaterial map={floorTex} roughness={0.62} />
+      </mesh>
+      <mesh position={[0, CEIL, -0.3]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[4.6, 5.0]} />
+        <meshStandardMaterial color="#141B2E" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, CEIL / 2, -2.8]} receiveShadow>
+        <boxGeometry args={[4.6, CEIL, 0.12]} />
+        <meshStandardMaterial map={wallTex} roughness={0.86} />
+      </mesh>
+      <mesh position={[-2.3, CEIL / 2, -0.3]} receiveShadow>
+        <boxGeometry args={[0.12, CEIL, 5.0]} />
+        <meshStandardMaterial map={wallTex} roughness={0.86} />
+      </mesh>
+      <mesh position={[2.3, CEIL / 2, -0.3]} receiveShadow>
+        <boxGeometry args={[0.12, CEIL, 5.0]} />
+        <meshStandardMaterial map={wallTex} roughness={0.86} />
+      </mesh>
+      <Baseboard position={[0, 0.07, -2.73]} length={4.5} />
+      <Baseboard position={[-2.23, 0.07, -0.3]} length={4.9} rotationY={Math.PI / 2} />
+      {/* dim blue window on the back wall + curtains */}
+      <mesh position={[0.9, 1.7, -2.73]}>
+        <planeGeometry args={[0.95, 1.05]} />
+        <meshBasicMaterial color="#2A3E70" toneMapped={false} />
+      </mesh>
+      {[0.42, 0.9, 1.38].map((x) => (
+        <mesh key={x} position={[x, 1.7, -2.66]}>
+          <boxGeometry args={[0.04, 1.12, 0.06]} />
+          <meshStandardMaterial color="#C8BCA8" roughness={0.7} />
+        </mesh>
+      ))}
+      {[1.16, 1.7, 2.24].map((y) => (
+        <mesh key={y} position={[0.9, y, -2.66]}>
+          <boxGeometry args={[0.98, 0.04, 0.06]} />
+          <meshStandardMaterial color="#C8BCA8" roughness={0.7} />
+        </mesh>
+      ))}
+      <mesh position={[-0.1, 1.65, -2.6]}>
+        <planeGeometry args={[0.42, 1.3]} />
+        <meshStandardMaterial color="#8E8AA8" roughness={0.94} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[1.9, 1.65, -2.6]}>
+        <planeGeometry args={[0.42, 1.3]} />
+        <meshStandardMaterial color="#8E8AA8" roughness={0.94} side={THREE.DoubleSide} />
+      </mesh>
+      <Glow position={[0.9, 1.7, -2.62]} size={[2.0, 2.0]} rgb="130,160,240" opacity={0.24} />
+      <FramedArt position={[-1.2, 1.85, -2.73]} kind={1} width={0.5} height={0.64} />
+      {/* nightstand with a dim lamp */}
+      <mesh position={[-1.52, 0.28, -1.9]} castShadow receiveShadow>
+        <boxGeometry args={[0.5, 0.56, 0.5]} />
+        <meshStandardMaterial map={woodTex} roughness={0.6} />
+      </mesh>
+      <mesh position={[-1.52, 0.9, -1.9]}>
+        <cylinderGeometry args={[0.12, 0.17, 0.2, 16, 1, true]} />
+        <meshStandardMaterial color="#D8B890" emissive="#FFB45C" emissiveIntensity={0.5} side={THREE.DoubleSide} roughness={0.8} />
+      </mesh>
+      <Glow position={[-1.52, 0.9, -1.88]} size={[1.5, 1.5]} rgb="255,180,95" opacity={0.2} />
+      <pointLight position={[-1.2, 1.05, -1.7]} color="#FFB45C" intensity={0.9} distance={6} decay={2} />
+
+      {/* BED: frame, mattress, headboard, pillow, dark covers */}
+      <mesh position={[0.05, 0.2, -0.5]} castShadow receiveShadow>
+        <boxGeometry args={[1.7, 0.4, 2.3]} />
+        <meshStandardMaterial map={woodTex} roughness={0.62} />
+      </mesh>
+      <mesh position={[0.05, 0.5, -0.5]} castShadow receiveShadow>
+        <boxGeometry args={[1.56, 0.2, 2.14]} />
+        <meshStandardMaterial color="#CFC8BC" roughness={0.88} />
+      </mesh>
+      <mesh position={[0.05, 0.78, -1.68]} castShadow receiveShadow>
+        <boxGeometry args={[1.76, 1.1, 0.12]} />
+        <meshStandardMaterial map={woodTex} roughness={0.62} />
+      </mesh>
+      <mesh position={[0.05, 0.66, -1.26]} rotation={[0.04, 0, 0]} castShadow>
+        <boxGeometry args={[0.82, 0.14, 0.46]} />
+        <meshStandardMaterial map={pillowTex} roughness={0.94} />
+      </mesh>
+      {/* Mom lying on her back under the covers, eyes peacefully shut */}
+      <DressedCharacter def={MOM_DEF} position={[0.05, 0.5, 0.12]} rotationY={0} frame={1} expression="eyes-closed" idle={0} lying noShadow />
+      <ContactShadow position={[0.05, 0.606, -0.55]} size={[1.5, 2.0]} opacity={0.45} />
+      {/* dark covers over her from the chest down */}
+      <mesh position={[0.05, 0.76, -0.2]} castShadow receiveShadow>
+        <boxGeometry args={[1.58, 0.16, 1.55]} />
+        <meshStandardMaterial color="#26304A" roughness={0.94} />
+      </mesh>
+      <mesh position={[0.05, 0.845, -0.86]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.065, 0.065, 1.58, 14]} />
+        <meshStandardMaterial color="#303C5A" roughness={0.94} />
+      </mesh>
+      <mesh position={[0.05, 0.845, 0.1]} castShadow>
+        <boxGeometry args={[1.6, 0.04, 0.36]} />
+        <meshStandardMaterial color="#2E3A56" roughness={0.94} />
+      </mesh>
+      {/* lighting: dim blue moonlight + warm lamp falloff */}
+      <hemisphereLight color="#4E62A8" groundColor="#1E1826" intensity={0.56} />
+      <directionalLight position={[-3, 4.5, 3]} color="#6E8AB0" intensity={1.15} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4} shadow-camera-far={18} />
+      <pointLight position={[0.6, 1.5, 1.4]} color="#7F9AE0" intensity={1.0} distance={8} decay={2} />
+    </group>
+  );
+};
+
+// ===========================================================================
+// doorknob — tight beat on the satin brass knob turning 0 -> +45 deg on a real framed door
 // ===========================================================================
 export const Doorknob: React.FC<SceneProps> = ({ frame, progress }) => {
   const wallTex = useMemo(() => makePlasterTexture("#1C2742", "#2C3A5E"), []);
   const woodTex = useMemo(() => makeWoodPlankTexture("#4E3018", "#2C1A10", "#6E4A2A"), []);
-  const angle = -progress * Math.PI * 1.5;
+  // +45 degrees clockwise as seen from the bedroom side.
+  const angle = -progress * (Math.PI / 4);
   const t = frame / FPS;
+  // Warm satin brass: never mirror-black (low metalness, never zero roughness).
+  const brass = { color: "#D8AB4E", metalness: 0.82, roughness: 0.3, envMapIntensity: 0.55, emissive: "#3A2A10", emissiveIntensity: 0.26 } as const;
   return (
     <group>
       <color attach="background" args={["#0A1022"]} />
-      {/* wall behind + wainscot + floor sliver */}
-      <mesh position={[0, 1.5, -0.3]} receiveShadow>
+      {/* wall behind (front face z = -1.29), wainscot, floor */}
+      <mesh position={[0.35, 1.5, -1.34]} receiveShadow>
         <boxGeometry args={[3.4, 3.2, 0.1]} />
         <meshStandardMaterial map={wallTex} roughness={0.86} />
       </mesh>
-      <mesh position={[0, 0.45, -0.24]}>
+      <mesh position={[0.35, 0.45, -1.28]}>
         <boxGeometry args={[3.4, 0.9, 0.03]} />
         <meshStandardMaterial color="#2A3654" roughness={0.8} />
       </mesh>
-      <Baseboard position={[0, 0.07, -0.23]} length={3.4} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.6]} receiveShadow>
-        <planeGeometry args={[3.4, 1.8]} />
+      <Baseboard position={[0.35, 0.07, -1.27]} length={3.4} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.35, 0, -0.1]} receiveShadow>
+        <planeGeometry args={[3.4, 2.6]} />
         <meshStandardMaterial map={woodTex} roughness={0.55} />
       </mesh>
-      {/* casing */}
-      {[-0.47, 0.47].map((x) => (
-        <mesh key={x} position={[x, 1.12, -0.14]} castShadow>
-          <boxGeometry args={[0.1, 2.32, 0.16]} />
+      {/* casing around the door centred at x = 0.35 */}
+      {[-0.165, 0.865].map((x) => (
+        <mesh key={x} position={[x, 1.08, -1.18]} castShadow>
+          <boxGeometry args={[0.1, 2.24, 0.16]} />
           <meshStandardMaterial color="#D9CFBA" roughness={0.7} />
         </mesh>
       ))}
-      <mesh position={[0, 2.3, -0.14]} castShadow>
-        <boxGeometry args={[1.06, 0.1, 0.16]} />
+      <mesh position={[0.35, 2.22, -1.18]} castShadow>
+        <boxGeometry args={[1.14, 0.1, 0.16]} />
         <meshStandardMaterial color="#D9CFBA" roughness={0.7} />
       </mesh>
-      {/* door leaf with two recessed panels, backing, hinges */}
-      <mesh position={[0, 1.1, -0.12]} castShadow receiveShadow>
-        <boxGeometry args={[0.84, 2.2, 0.08]} />
+      {/* door leaf with two recessed panels and hinges */}
+      <mesh position={[0.35, 1.05, -1.22]} castShadow receiveShadow>
+        <boxGeometry args={[0.9, 2.1, 0.08]} />
         <meshStandardMaterial color="#4A2E1C" roughness={0.6} />
       </mesh>
-      {[1.62, 0.62].map((y) => (
-        <mesh key={y} position={[0, y, -0.075]}>
-          <boxGeometry args={[0.6, 0.66, 0.02]} />
+      {[1.56, 0.56].map((y) => (
+        <mesh key={y} position={[0.35, y, -1.175]}>
+          <boxGeometry args={[0.64, 0.64, 0.02]} />
           <meshStandardMaterial color="#3A2214" roughness={0.7} />
         </mesh>
       ))}
-      {[0.36, 1.1, 1.84].map((y) => (
-        <mesh key={y} position={[-0.385, y, -0.08]} castShadow>
+      {[0.3, 1.05, 1.8].map((y) => (
+        <mesh key={y} position={[-0.04, y, -1.18]} castShadow>
           <boxGeometry args={[0.05, 0.14, 0.04]} />
-          <meshStandardMaterial color="#B08A4A" metalness={0.75} roughness={0.32} />
+          <meshStandardMaterial {...brass} />
         </mesh>
       ))}
       {/* keyplate + keyhole */}
-      <mesh position={[0.06, 0.84, -0.07]}>
+      <mesh position={[0.35, 0.73, -1.17]}>
         <boxGeometry args={[0.075, 0.17, 0.025]} />
-        <meshStandardMaterial color="#C99B47" metalness={0.85} roughness={0.25} />
+        <meshStandardMaterial {...brass} />
       </mesh>
-      <mesh position={[0.06, 0.86, -0.055]}>
-        <circleGeometry args={[0.018, 12]} />
+      <mesh position={[0.35, 0.75, -1.155]}>
+        <circleGeometry args={[0.016, 12]} />
         <meshBasicMaterial color="#0A0806" />
       </mesh>
       {/* rosette backplate */}
-      <mesh position={[0.06, 1.06, -0.07]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.025, 28]} />
-        <meshStandardMaterial color="#B8893A" metalness={0.8} roughness={0.28} />
+      <mesh position={[0.35, 0.95, -1.17]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.085, 0.085, 0.025, 28]} />
+        <meshStandardMaterial {...brass} />
       </mesh>
-      {/* stem + turning brass knob */}
-      <mesh position={[0.06, 1.06, -0.04]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.035, 0.042, 0.08, 16]} />
-        <meshStandardMaterial color="#C99B47" metalness={0.9} roughness={0.22} />
+      {/* stem */}
+      <mesh position={[0.35, 0.95, -1.155]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.026, 0.032, 0.05, 16]} />
+        <meshStandardMaterial {...brass} />
       </mesh>
-      <group position={[0.06, 1.06, 0.0]} rotation={[0, angle, 0]}>
-        <mesh scale={[1, 1, 0.82]} castShadow>
-          <sphereGeometry args={[0.125, 28, 20]} />
-          <meshStandardMaterial color="#D0A24C" metalness={0.95} roughness={0.16} envMapIntensity={1.6} />
+      {/* turning satin-brass knob at (0.35, 0.95, -1.14); rotates about the door normal */}
+      <group position={[0.35, 0.95, -1.14]} rotation={[0, 0, angle]}>
+        <mesh scale={[1, 1, 0.86]} castShadow>
+          <sphereGeometry args={[0.07, 28, 20]} />
+          <meshStandardMaterial {...brass} />
         </mesh>
-        {/* raised grip bar so the rotation reads clearly */}
-        <mesh position={[0, 0, 0.085]} rotation={[0, 0, 0.35]} castShadow>
-          <boxGeometry args={[0.03, 0.15, 0.035]} />
-          <meshStandardMaterial color="#E0B45C" metalness={0.95} roughness={0.16} />
+        {/* raised grip bar so the 45-degree turn reads clearly */}
+        <mesh position={[0.055, 0, 0]} castShadow>
+          <boxGeometry args={[0.055, 0.022, 0.03]} />
+          <meshStandardMaterial {...brass} />
         </mesh>
-        <mesh position={[0, 0, 0.1]}>
-          <sphereGeometry args={[0.03, 12, 10]} />
-          <meshStandardMaterial color="#F2CC7A" metalness={0.95} roughness={0.14} />
+        <mesh position={[0, 0.048, 0.032]}>
+          <sphereGeometry args={[0.016, 12, 10]} />
+          <meshStandardMaterial {...brass} />
         </mesh>
       </group>
-      <Glow position={[0.06, 1.06, 0.09]} size={[0.7, 0.7]} rgb="255,220,150" opacity={0.12 + 0.04 * Math.sin(t * 5)} />
-      <ContactShadow position={[0.08, -0.02, 0.0]} size={[0.8, 0.9]} opacity={0.35} horizontal={false} />
+      <Glow position={[0.35, 0.95, -1.08]} size={[0.42, 0.42]} rgb="255,214,140" opacity={0.1 + 0.03 * Math.sin(t * 5)} />
+      <ContactShadow position={[0.35, -0.02, -1.08]} size={[0.7, 0.85]} opacity={0.3} horizontal={false} />
 
       {/* lighting: warm key on brass + cool indigo rim */}
-      <hemisphereLight color="#5A72C0" groundColor="#2A2234" intensity={0.64} />
-      <pointLight position={[0.55, 1.55, 1.45]} color="#FFD9A6" intensity={3.1} distance={9} decay={2} />
-      <directionalLight position={[-2.2, 2.6, 1.2]} color="#8FB0FF" intensity={1.05} />
-      <directionalLight position={[1.8, 1.6, 0.6]} color="#FFC27A" intensity={0.65} />
+      <hemisphereLight color="#5A72C0" groundColor="#2A2234" intensity={0.72} />
+      <pointLight position={[0.35, 1.15, -0.3]} color="#FFD9A6" intensity={3.4} distance={6} decay={2} />
+      <directionalLight position={[-1.6, 2.4, 0.6]} color="#8FB0FF" intensity={0.75} />
+      <directionalLight position={[1.8, 1.6, 0.4]} color="#FFC27A" intensity={0.9} />
     </group>
   );
 };
@@ -1159,14 +1293,11 @@ export const PorchMorning: React.FC<SceneProps> = ({ frame, shot }) => {
       </mesh>
       {/* JETT: grounded on the concrete porch, shoe soles flush at y = 0.06 */}
       <DressedCharacter def={JETT_DEF} position={[-0.2, 0.06, 0.85]} rotationY={0} frame={frame} expression={shot.expression} idle={0.5} />
-      {/* ONE muddy sculpted boot print: heel toward the door, toe pointing OUT toward the street (+z) */}
-      <BootPrint position={[0.3, 0.067, 1.74]} rotationY={0.04} scale={1.32} side="R" color="#5A4630" opacity={0.55} />
-      <BootPrint position={[0.3, 0.069, 1.74]} rotationY={0.04} scale={1.18} side="R" color="#281A0E" emissive="#3A2410" emissiveIntensity={0.2} />
-      <ContactShadow position={[0.3, 0.066, 1.74]} size={[0.7, 0.95]} opacity={0.25} />
-      {/* sun shafts + drifting petals */}
+      {/* ONE muddy-amber boot print only: heel toward the door, toe pointing OUT toward the street (+Z) */}
+      <BootPrint position={[0.3, 0.063, 1.74]} rotationY={0.04} scale={1.0} side="R" color="#5A4630" emissive="#FFB347" emissiveIntensity={0.45} glow opacity={0.95} />
+      <ContactShadow position={[0.3, 0.061, 1.74]} size={[0.34, 0.52]} opacity={0.3} />
+      {/* sun shaft (zero drifting bokeh dots in the morning daylight) */}
       <LightShaft from={[8, 9, 4]} to={[-1.2, 0.06, 1.2]} radius={1.8} color="#FFE6B0" opacity={0.045} />
-      <Drift frame={frame} center={[0.6, 0, 5.0]} area={[11, 0, 8]} yRange={[0.3, 5]} count={20} seed={97} fall={0.22} sway={1.0} size={0.045} color="#FFE2B8" opacity={0.3} />
-      <Drift frame={frame} center={[2.2, 0, 4.6]} area={[5, 0, 3.4]} yRange={[0.3, 2.4]} count={8} seed={99} fall={0.12} sway={0.5} size={0.035} color="#FFE6C8" opacity={0.26} />
 
       {/* golden morning lighting: rich, low key so siding, railing, concrete and jacket stay crisp */}
       <hemisphereLight color="#FFF2DC" groundColor="#8A7A4A" intensity={0.72} />
