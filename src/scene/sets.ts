@@ -297,11 +297,11 @@ export const SCENE_LIGHTING: Record<SceneId, LightCfg> = {
   mom_room: mkLight({
     bg: "#070B1A",
     fog: ["#080F1C", 10, 26],
-    ambient: { color: "#3E4F92", intensity: 0.46 },
-    hemisphere: { sky: "#4E62A8", ground: "#1E1826", intensity: 0.58 },
-    key: { color: "#6E8AB0", intensity: 1.15, position: [-3, 4.5, 3] },
-    rim: { color: "#FFB878", intensity: 0.4, position: [2, 2.4, -2] },
-    fill: { color: "#7F9AE0", intensity: 0.5, position: [0.6, 1.6, 1.6] },
+    ambient: { color: "#4C5EA6", intensity: 0.62 },
+    hemisphere: { sky: "#5E74BC", ground: "#241E2E", intensity: 0.82 },
+    key: { color: "#8EA6D0", intensity: 1.6, position: [-3, 4.5, 3] },
+    rim: { color: "#FFC98A", intensity: 0.9, position: [0.05, 1.7, -1.0] },
+    fill: { color: "#9FB4F2", intensity: 0.9, position: [0.6, 1.6, 1.6] },
   }),
   doorknob: mkLight({
     bg: "#0A1022",

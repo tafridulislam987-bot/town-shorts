@@ -2,7 +2,9 @@ import React, { useMemo } from "react";
 import * as THREE from "three";
 import { getShotProgress } from "./shots";
 import { mulberry32 } from "./utils";
-import { BootPrint, Drift, Glow, Instanced, LightShaft, WindowPane, type V3, type Xf } from "./world";
+import { BootPrint, Drift, Glow, Instanced, LightShaft, WindowPane, growTree, makeGrassClumpGeometry, type V3, type Xf } from "./world";
+import { pbr } from "./pbr";
+import { CloudSky, HorizonRings, MOODS } from "./atmosphere";
 import {
   makeConcreteTexture,
   makeSkyTexture,
@@ -97,38 +99,96 @@ const TOWN = buildTown();
 // Streetlamps that the swoop passes over; these get soft ground glow pools.
 const HERO_LAMPS: Array<[number, number]> = [[1.5, 2.3], [-7.5, 2.3], [-2.2, 6.9], [6.8, 6.9], [10.5, 2.3], [-11.2, 6.9]];
 
-// Deterministic terrain "clipmap-lite": flat town disc, then ridged moonlit hills.
-function buildTerrain(): THREE.BufferGeometry {
-  const size = 240;
-  const seg = 44;
+// Deterministic terrain clipmap: one shared height function, then a dense inner
+// disc and two progressively coarser concentric rings. Seams match because all
+// rings sample the same heightAt(x, z), so density falls off with distance.
+const TERRAIN_LOW = new THREE.Color("#16243A");
+const TERRAIN_MID = new THREE.Color("#1F3A44");
+const TERRAIN_HIGH = new THREE.Color("#3A4E66");
+function heightAt(x: number, z: number): number {
+  const r = Math.sqrt(x * x + z * z);
+  const edge = Math.max(0, Math.min(1, (r - 44) / 34));
+  const ramp = edge * edge * (3 - 2 * edge);
+  const ridge = Math.abs(Math.sin(x * 0.055 + 1.3) * Math.cos(z * 0.047 - 0.6));
+  const valley = 0.5 + 0.5 * Math.sin(x * 0.033 - z * 0.041 + 2.1);
+  return ramp * (2.5 + ridge * 7.5 + valley * 3.0 + Math.sin(r * 0.12) * 0.9) - 0.08;
+}
+
+function terrainColorAt(x: number, z: number, h: number, out: THREE.Color, t: number): THREE.Color {
+  const _ = t;
+  void _;
+  const tt = Math.min(1, Math.max(0, h + 0.08) / 12);
+  return out.copy(TERRAIN_LOW).lerp(TERRAIN_MID, Math.min(1, tt * 2)).lerp(TERRAIN_HIGH, Math.max(0, tt * 1.4 - 0.4));
+}
+
+// Annular grid between two square boxes (half-size a -> b) so rings share the
+// inner grid's edge vertices at the seam.
+function buildRingGeometry(a: number, b: number, n: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  const tmp = new THREE.Color();
+  const cols = n + 1;
+  // Build a full (b) grid, then clamp vertices that fall inside the a-square to its edge.
+  // That keeps a watertight seam with the inner dense grid.
+  const clampToEdge = (v: number) => Math.max(-a, Math.min(a, v));
+  for (let j = 0; j <= n; j++) {
+    for (let i = 0; i <= n; i++) {
+      const fx = (i / n) * 2 - 1;
+      const fz = (j / n) * 2 - 1;
+      const rawX = fx * b;
+      const rawZ = fz * b;
+      // Only clamp points where the coordinate lies on a side that touches the inner square.
+      const x = Math.abs(rawX) <= a && Math.abs(rawZ) <= a ? clampToEdge(rawX) : rawX;
+      const z = Math.abs(rawX) <= a && Math.abs(rawZ) <= a ? clampToEdge(rawZ) : rawZ;
+      const h = heightAt(x, z);
+      pos.push(x, h, z);
+      terrainColorAt(x, z, h, tmp, 0);
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const a0 = j * cols + i;
+      const b0 = a0 + 1;
+      const c0 = a0 + cols;
+      const d0 = c0 + 1;
+      // skip quads that lie fully inside the inner square (clamped, zero area)
+      const inA = (k: number) => Math.abs(pos[k * 3]) <= a + 1e-6 && Math.abs(pos[k * 3 + 2]) <= a + 1e-6 && (Math.abs(pos[k * 3]) === a || Math.abs(pos[k * 3 + 2]) === a);
+      const allEdge = inA(a0) && inA(b0) && inA(c0) && inA(d0);
+      if (!allEdge) idx.push(a0, c0, b0, b0, c0, d0);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildTerrain(): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry; far: THREE.BufferGeometry } {
+  const size = 100;
+  const seg = 40;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const cLow = new THREE.Color("#16243A");
-  const cMid = new THREE.Color("#1F3A44");
-  const cHigh = new THREE.Color("#3A4E66");
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const r = Math.sqrt(x * x + z * z);
-    const edge = Math.max(0, Math.min(1, (r - 44) / 34));
-    const ramp = edge * edge * (3 - 2 * edge);
-    // Ridge + valley erosion-style shaping.
-    const ridge = Math.abs(Math.sin(x * 0.055 + 1.3) * Math.cos(z * 0.047 - 0.6));
-    const valley = 0.5 + 0.5 * Math.sin(x * 0.033 - z * 0.041 + 2.1);
-    const h = ramp * (2.5 + ridge * 7.5 + valley * 3.0 + Math.sin(r * 0.12) * 0.9);
-    pos.setY(i, h - 0.08);
-    const t = Math.min(1, h / 12);
-    tmp.copy(cLow).lerp(cMid, Math.min(1, t * 2)).lerp(cHigh, Math.max(0, t * 1.4 - 0.4));
+    const h = heightAt(x, z);
+    pos.setY(i, h);
+    terrainColorAt(x, z, h, tmp, 0);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return geo;
+  // Ring seams must sample the same edge; near grid spans [-50, 50], so ring A = 50.
+  return { near: geo, mid: buildRingGeometry(50, 130, 28), far: buildRingGeometry(130, 280, 18) };
 }
 
 // Cobblestone street texture (rounded stones + wet joints).
@@ -164,8 +224,19 @@ function buildCobbleTexture(): THREE.CanvasTexture {
 export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
   const progress = getShotProgress(frame);
 
-  const terrainGeo = useMemo(() => buildTerrain(), []);
-  const terrainMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: false }), []);
+  const terrainGeos = useMemo(() => buildTerrain(), []);
+  const terrainMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: pbr("grass", "#ffffff", { roughness: 0.96, metalness: 0, bump: 0.04, repeat: [22, 22], seed: 8 }).map,
+        bumpMap: pbr("grass", "#ffffff", { roughness: 0.96, metalness: 0, bump: 0.04, repeat: [22, 22], seed: 8 }).bumpMap,
+        bumpScale: 0.06,
+        roughness: 0.96,
+        metalness: 0,
+      }),
+    [],
+  );
   const skyTex = useMemo(() => makeSkyTexture("#070C20", "#1A2856", "#5A4E70"), []);
   const grassTex = useMemo(() => {
     const tex = makeSplatGrassTexture("night");
@@ -186,23 +257,30 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       sphere: new THREE.SphereGeometry(1, 9, 7),
       cone: new THREE.ConeGeometry(1, 1, 9),
       trunk: new THREE.CylinderGeometry(0.7, 1, 1, 7),
+      rock: new THREE.DodecahedronGeometry(1, 0),
+      tuft: makeGrassClumpGeometry(7, 0.34, 0.22),
+      leafCard: new THREE.PlaneGeometry(1, 1),
     }),
     [],
   );
   const mats = useMemo(
     () => ({
-      body: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.82, metalness: 0 }),
-      roof: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.78, metalness: 0 }),
+      body: pbr("siding", "#ffffff", { roughness: 0.86, metalness: 0.0, bump: 0.055, repeat: [2, 2], seed: 21 }),
+      roof: pbr("roof", "#ffffff", { roughness: 0.8, metalness: 0.02, bump: 0.09, repeat: [2, 2], seed: 33 }),
       pane: new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, side: THREE.DoubleSide }),
-      trim: new THREE.MeshStandardMaterial({ color: "#EADFC6", roughness: 0.72 }),
-      frame: new THREE.MeshStandardMaterial({ color: "#F2E6C8", roughness: 0.66 }),
-      pole: new THREE.MeshStandardMaterial({ color: "#14161F", roughness: 0.6, metalness: 0.3 }),
+      trim: pbr("paint", "#EADFC6", { roughness: 0.72, metalness: 0.02, bump: 0.03, repeat: [1, 1], seed: 4 }),
+      frame: pbr("paint", "#F2E6C8", { roughness: 0.68, metalness: 0.02, bump: 0.025, repeat: [1, 1], seed: 6 }),
+      pole: pbr("metal", "#14161F", { roughness: 0.52, metalness: 0.6, bump: 0.025, repeat: [1, 2], seed: 9 }),
       globe: new THREE.MeshBasicMaterial({ color: "#FFD28A", toneMapped: false }),
-      picket: new THREE.MeshStandardMaterial({ color: "#D8D2C4", roughness: 0.85 }),
-      fence: new THREE.MeshStandardMaterial({ color: "#C8C0AE", roughness: 0.85 }),
-      leaf: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95 }),
-      pine: new THREE.MeshStandardMaterial({ color: "#27483C", roughness: 0.95 }),
-      trunk: new THREE.MeshStandardMaterial({ color: "#3A2E2A", roughness: 0.9 }),
+      picket: pbr("paint", "#D8D2C4", { roughness: 0.84, metalness: 0.02, bump: 0.04, repeat: [1, 1], seed: 12 }),
+      fence: pbr("wood", "#C8C0AE", { roughness: 0.85, metalness: 0.0, bump: 0.05, repeat: [2, 1], seed: 14 }),
+      leaf: pbr("foliage", "#ffffff", { roughness: 0.95, metalness: 0, bump: 0.07, repeat: [1, 1], seed: 11 }),
+      pine: pbr("foliage", "#27483C", { roughness: 0.95, metalness: 0, bump: 0.07, repeat: [2, 2], seed: 17 }),
+      trunk: pbr("bark", "#3A2E2A", { roughness: 0.92, metalness: 0, bump: 0.06, repeat: [1, 2], seed: 5 }),
+      rock: pbr("stone", "#8A8E98", { roughness: 0.9, metalness: 0.02, bump: 0.07, repeat: [1, 1], seed: 19 }),
+      brick: pbr("brick", "#A05A44", { roughness: 0.88, metalness: 0, bump: 0.06, repeat: [1, 1], seed: 23 }),
+      tuft: new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.95, side: THREE.DoubleSide }),
+      debris: pbr("wood", "#6A5A48", { roughness: 0.9, metalness: 0, bump: 0.05, repeat: [1, 1], seed: 27 }),
     }),
     [],
   );
@@ -357,9 +435,93 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       globes.push({ p: [p[0], 3.42, p[2]], s: 1 });
     });
 
+    // ---- Richness pass: seeded scatter of grass tufts, stones, stray bricks,
+    // fallen debris and space-colonised bare trees (4 generated variants).
+    const rng = mulberry32(77123);
+    const tufts: Xf[] = [];
+    const rocks: Xf[] = [];
+    const bricks: Xf[] = [];
+    const debris: Xf[] = [];
+    const deadTrees: Xf[] = [];
+    const tuftPalette = ["#4A7444", "#3E643C", "#587E48", "#33573A", "#62884A"];
+    const inStreet = (x: number, z: number) => (z > 1.95 && z < 7.25) || (x > -25.8 && x < -19.2 && z < 6.2);
+    const inLot = (x: number, z: number) => Math.abs(x) < 3.5 && z > -7.8 && z < 1.4;
+    for (let i = 0; i < 760; i++) {
+      const x = (rng() - 0.5) * 92;
+      const z = (rng() - 0.5) * 62 + 2;
+      if (inStreet(x, z) || inLot(x, z)) continue;
+      tufts.push({
+        p: [x, 0.012, z],
+        r: [0, rng() * Math.PI * 2, 0],
+        s: [0.8 + rng() * 0.9, 0.7 + rng() * 0.9, 0.8 + rng() * 0.9],
+        c: tuftPalette[Math.floor(rng() * tuftPalette.length)],
+      });
+    }
+    for (let i = 0; i < 230; i++) {
+      const x = (rng() - 0.5) * 92;
+      const z = (rng() - 0.5) * 60 + 2;
+      if (inStreet(x, z) || inLot(x, z)) continue;
+      const s = 0.05 + rng() * 0.18;
+      rocks.push({
+        p: [x, s * 0.5, z],
+        r: [rng() * 3, rng() * 3, rng() * 3],
+        s: [s * (0.9 + rng() * 0.7), s * (0.6 + rng() * 0.5), s * (0.9 + rng() * 0.7)],
+        c: rng() > 0.5 ? "#8A8E98" : "#6E7482",
+      });
+    }
+    // Stray bricks and small debris near the house fronts along the main street.
+    for (let i = 0; i < 110; i++) {
+      const lot = TOWN.lots[Math.floor(rng() * TOWN.lots.length)];
+      const nz = lot.rot === 0 ? 1 : -1;
+      const x = lot.x + (rng() - 0.5) * lot.w * 1.5;
+      const z = lot.z + nz * (lot.d * 0.5 + 0.4 + rng() * 3.4);
+      if (inStreet(x, z)) continue;
+      if (rng() > 0.45) {
+        bricks.push({
+          p: [x, 0.055, z],
+          r: [rng() * 0.4, rng() * Math.PI, rng() * 0.4],
+          s: [0.2, 0.1, 0.1],
+          c: rng() > 0.5 ? "#A05A44" : "#8A4A3A",
+        });
+      } else {
+        debris.push({
+          p: [x, 0.04, z],
+          r: [rng() * 0.5, rng() * Math.PI, rng() * 0.5],
+          s: [0.3 + rng() * 0.7, 0.05, 0.05 + rng() * 0.05],
+          c: "#6A5A48",
+        });
+      }
+    }
+    // Space-colonised bare trees: 4 seeded variants, scattered in the outer blocks.
+    const variants = [growTree(411, 3.4, 4), growTree(523, 4.0, 4), growTree(637, 3.0, 3), growTree(749, 4.4, 5)];
+    const treeSpots: Array<[number, number, number, number]> = [
+      [15.5, -1.5, 0, 1.15], [-15.2, -1.8, 1, 1.0], [7.2, -10.4, 2, 0.9], [-8.6, 9.0, 3, 1.05],
+      [24.8, -10.6, 1, 1.1], [-28.4, 8.6, 0, 1.0], [-31.0, -8.4, 2, 1.2], [34.6, 9.6, 3, 0.95],
+      [-40.2, -1.4, 1, 1.25], [39.4, -9.8, 0, 1.05], [17.2, 9.4, 2, 1.0], [-14.8, -19.4, 3, 1.1],
+      [8.6, -19.6, 0, 1.2], [30.2, 0.4, 2, 0.9],
+    ];
+    for (const [tx, tz, vi, ts] of treeSpots) {
+      const ca = Math.cos(ts * 0.7);
+      const sa = Math.sin(ts * 0.7);
+      for (const sg of variants[vi]) {
+        const a = sg.a.clone().multiplyScalar(ts);
+        const b = sg.b.clone().multiplyScalar(ts);
+        // rotate around Y by a per-tree angle (ts) for variety
+        const ra = new THREE.Vector3(a.x * ca - a.z * sa, a.y, a.x * sa + a.z * ca).add(new THREE.Vector3(tx, 0, tz));
+        const rb = new THREE.Vector3(b.x * ca - b.z * sa, b.y, b.x * sa + b.z * ca).add(new THREE.Vector3(tx, 0, tz));
+        const dir = rb.clone().sub(ra);
+        const len = dir.length();
+        if (len < 0.01) continue;
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        const mid2 = ra.clone().add(rb).multiplyScalar(0.5);
+        deadTrees.push({ p: [mid2.x, mid2.y, mid2.z], q, s: [sg.r, len, sg.r] });
+      }
+    }
+
     return {
       bodies, roofs, trims, chimneys, doors, panes, frames, posts,
       pickets, fenceRails, fencePosts, trunks, leaves, pineTiers, poles, globes,
+      tufts, rocks, bricks, debris, deadTrees,
     };
   }, []);
 
@@ -384,8 +546,14 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       </mesh>
       <Glow position={[24, 34, -66]} size={[26, 26]} rgb="170,190,255" opacity={0.45} />
 
-      {/* Terrain: flat town disc + ridged clipmap-style hills */}
-      <mesh geometry={terrainGeo} material={terrainMat} receiveShadow />
+      {/* Sky layers: three drifting cloud shells + concentric horizon ridges */}
+      <CloudSky mood={MOODS.town_swoop} frame={frame} />
+      <HorizonRings mood={MOODS.town_swoop} y={-0.6} seed={9} radii={[[70, 108, 9, 24, MOODS.town_swoop.ridgeColor], [110, 160, 16, 36, MOODS.town_swoop.ridgeColor], [162, 228, 24, 54, MOODS.town_swoop.ridgeFar]]} />
+
+      {/* Terrain clipmap: dense inner disc + two coarser concentric rings */}
+      <mesh geometry={terrainGeos.near} material={terrainMat} receiveShadow />
+      <mesh geometry={terrainGeos.mid} material={terrainMat} receiveShadow />
+      <mesh geometry={terrainGeos.far} material={terrainMat} receiveShadow />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 2]} receiveShadow>
         <planeGeometry args={[96, 74]} />
         <meshStandardMaterial map={grassTex} roughness={0.95} />
@@ -436,6 +604,12 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       <Instanced geo={geos.cone} mat={mats.pine} items={town.pineTiers} />
       <Instanced geo={geos.pole} mat={mats.pole} items={town.poles} />
       <Instanced geo={geos.globe} mat={mats.globe} items={town.globes} shadow={false} />
+      {/* Seeded detail scatter: grass tufts, stones, stray bricks, debris, bare trees */}
+      <Instanced geo={geos.tuft} mat={mats.tuft} items={town.tufts} shadow={false} />
+      <Instanced geo={geos.rock} mat={mats.rock} items={town.rocks} shadow={false} />
+      <Instanced geo={geos.box} mat={mats.brick} items={town.bricks} shadow={false} />
+      <Instanced geo={geos.box} mat={mats.debris} items={town.debris} shadow={false} />
+      <Instanced geo={geos.trunk} mat={mats.trunk} items={town.deadTrees} shadow={false} />
 
       {/* Lamp halos + soft warm ground glow pools along the hero stretch (no hard spots) */}
       {HERO_LAMPS.map(([x, z], i) => (
@@ -454,18 +628,15 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       ))}
 
       {/* Hero house: siding body, porch, steps, path, lantern, trees, glowing prints */}
-      <mesh position={[0, 1.525, -5.0]} castShadow receiveShadow>
+      <mesh position={[0, 1.525, -5.0]} castShadow receiveShadow material={pbr("siding", "#5A6688", { roughness: 0.86, metalness: 0, bump: 0.06, repeat: [3, 2], seed: 21 })}>
         <boxGeometry args={[6.4, 3.05, 4.8]} />
-        <meshStandardMaterial color="#5A6688" roughness={0.85} />
       </mesh>
-      <mesh position={[0, 1.525, -2.6]}>
+      <mesh position={[0, 1.525, -2.6]} material={pbr("paint", "#EADFC6", { roughness: 0.72, bump: 0.03, repeat: [2, 1], seed: 4 })}>
         <boxGeometry args={[6.44, 0.42, 0.06]} />
-        <meshStandardMaterial color="#EADFC6" roughness={0.7} />
       </mesh>
       {/* Front door + lit windows */}
-      <mesh position={[-0.55, 1.08, -2.585]}>
+      <mesh position={[-0.55, 1.08, -2.585]} material={pbr("wood", "#5A3420", { roughness: 0.62, metalness: 0.02, bump: 0.05, repeat: [1, 1], seed: 31 })}>
         <boxGeometry args={[0.95, 2.0, 0.08]} />
-        <meshStandardMaterial color="#5A3420" roughness={0.6} />
       </mesh>
       <mesh position={[-0.55, 1.08, -2.54]}>
         <boxGeometry args={[0.07, 0.07, 0.05]} />
@@ -475,18 +646,15 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       <WindowPane position={[0.85, 1.75, -2.59]} width={0.95} height={1.15} />
       <WindowPane position={[2.15, 1.75, -2.59]} width={0.6} height={1.15} />
       {/* Porch deck, steps, columns, roof edge */}
-      <mesh position={[0, 0.1, -1.15]} castShadow receiveShadow>
+      <mesh position={[0, 0.1, -1.15]} castShadow receiveShadow material={pbr("wood", "#6A4A30", { roughness: 0.72, metalness: 0.02, bump: 0.055, repeat: [3, 2], seed: 41 })}>
         <boxGeometry args={[5.6, 0.2, 2.9]} />
-        <meshStandardMaterial color="#6A4A30" roughness={0.7} />
       </mesh>
-      <mesh position={[0, 0.05, 0.55]} castShadow receiveShadow>
+      <mesh position={[0, 0.05, 0.55]} castShadow receiveShadow material={pbr("wood", "#6A4A30", { roughness: 0.72, metalness: 0.02, bump: 0.055, repeat: [2, 1], seed: 41 })}>
         <boxGeometry args={[2.2, 0.1, 0.6]} />
-        <meshStandardMaterial color="#6A4A30" roughness={0.7} />
       </mesh>
       {[-2.45, 2.45].map((x) => (
-        <mesh key={x} position={[x, 1.35, 0.05]} castShadow>
+        <mesh key={x} position={[x, 1.35, 0.05]} castShadow material={pbr("paint", "#E8E0CE", { roughness: 0.72, bump: 0.03, repeat: [1, 2], seed: 4 })}>
           <boxGeometry args={[0.18, 2.5, 0.18]} />
-          <meshStandardMaterial color="#E8E0CE" roughness={0.7} />
         </mesh>
       ))}
       {/* porch brackets under the eave */}
@@ -548,9 +716,9 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         </>
       )}
 
-      {/* Drifting autumn motes + faint golden dust (soft circular sprites) */}
-      <Drift frame={frame} center={[0, 0, 6]} area={[44, 0, 22]} yRange={[0.4, 9]} count={28} seed={9} fall={0.22} sway={1.4} size={0.05} color="#E8A24A" opacity={0.3} />
-      <Drift frame={frame} center={[0, 0, 4]} area={[16, 0, 10]} yRange={[0.2, 4]} count={16} seed={21} fall={0.1} sway={0.5} size={0.038} color="#FFB45C" opacity={0.26} additive />
+      {/* Drifting autumn leaves + faint golden dust inside the lamp beams */}
+      <Drift frame={frame} center={[0, 1.6, 5]} area={[40, 0, 20]} yRange={[0.3, 6]} count={34} seed={9} fall={0.35} sway={1.6} size={0.07} color="#C87A3A" opacity={0.55} additive={false} shape="leaf" />
+      <Drift frame={frame} center={[0, 1.8, 2.6]} area={[18, 0, 5]} yRange={[0.3, 3.4]} count={26} seed={21} fall={0.12} sway={0.5} size={0.022} color="#FFC27A" opacity={0.3} additive />
 
       {/* Lighting: cool moon key + lifted indigo fill + warm practicals */}
       <hemisphereLight color="#5A72C0" groundColor="#3A2E3A" intensity={0.82} />

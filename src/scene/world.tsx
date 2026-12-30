@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { makeRadialAlphaTexture } from "./roomTextures";
 import { mulberry32 } from "./utils";
+import { pbr } from "./pbr";
 
 export type V3 = [number, number, number];
 
@@ -238,7 +239,7 @@ export const BootPrint: React.FC<{
       {glow && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
           <planeGeometry args={[0.36, 0.54]} />
-          <meshBasicMaterial map={halo} transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+          <meshBasicMaterial map={halo} transparent opacity={0.2} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
         </mesh>
       )}
       <mesh geometry={geo} material={mat} position={[0, 0.002, 0]} />
@@ -364,31 +365,104 @@ export const BareFoot: React.FC<{
 };
 
 // ---------------------------------------------------------------------------
-// Deterministic space-colonization-lite branching trees
+// Deterministic space-colonisation branching trees (seeded, 3-5 variants).
+// Attractor points fill a crown volume; the trunk and branches grow toward the
+// nearest attractors, then the attractor is consumed. No hand-placed branches.
 // ---------------------------------------------------------------------------
 type Seg = { a: THREE.Vector3; b: THREE.Vector3; r: number; tip: boolean };
 
 export function growTree(seed: number, height = 3, depth = 4): Seg[] {
   const rng = mulberry32(seed);
-  const segs: Seg[] = [];
+  const crownR = height * 0.46;
+  // Build a short trunk with a slight lean, then colonise the crown.
+  const nodes: Array<{ p: THREE.Vector3; parent: number; r: number }> = [];
+  const trunkSteps = 5;
+  const lean = new THREE.Vector3((rng() - 0.5) * 0.22, 1, (rng() - 0.5) * 0.22).normalize();
+  const trunkH = height * 0.34;
+  for (let i = 0; i <= trunkSteps; i++) {
+    const t = i / trunkSteps;
+    nodes.push({
+      p: new THREE.Vector3(lean.x * trunkH * t, trunkH * t, lean.z * trunkH * t),
+      parent: i - 1,
+      r: height * 0.052 * (1 - 0.42 * t),
+    });
+  }
+  // Attractors: seeded crown lobes above the trunk.
+  const attractors: THREE.Vector3[] = [];
+  const count = 30 + depth * 5;
+  const lobes = 3 + Math.floor(rng() * 2);
+  for (let i = 0; i < count; i++) {
+    const ang = rng() * Math.PI * 2;
+    // shape the crown with a few asymmetric lobes so each seed reads differently
+    const lobe = Math.sin(ang * lobes + seed * 0.7) * 0.5 + 0.5;
+    const rad = crownR * (0.35 + 0.65 * Math.pow(rng(), 0.6)) * (0.6 + 0.4 * lobe);
+    const yy = trunkH + (height * 0.62 - trunkH) * (0.08 + 0.92 * rng());
+    attractors.push(new THREE.Vector3(Math.cos(ang) * rad, yy, Math.sin(ang) * rad));
+  }
+  const influence = height * 0.4;
+  const kill = height * 0.12;
+  const step = height * 0.085;
+  const maxNodes = 150;
   const up = new THREE.Vector3(0, 1, 0);
-  const grow = (from: THREE.Vector3, dir: THREE.Vector3, len: number, radius: number, d: number) => {
-    const to = from.clone().add(dir.clone().multiplyScalar(len));
-    segs.push({ a: from, b: to, r: radius, tip: d <= 0 });
-    if (d <= 0 || radius < 0.03) return;
-    const kids = d >= 3 ? 2 : rng() > 0.4 ? 3 : 2;
-    for (let i = 0; i < kids; i++) {
-      const ang = (i - (kids - 1) / 2) * (0.62 + rng() * 0.3) + (rng() - 0.5) * 0.3;
-      const tilt = 0.32 + rng() * 0.4;
-      const d2 = dir.clone().applyAxisAngle(up, ang);
-      const side = new THREE.Vector3(-d2.z, 0, d2.x).normalize();
-      d2.applyAxisAngle(side, tilt);
-      d2.y = Math.max(0.25, d2.y);
-      d2.normalize();
-      grow(to, d2, len * (0.6 + rng() * 0.2), radius * (0.58 + rng() * 0.12), d - 1);
+  let alive = attractors.slice();
+  let guard = 0;
+  while (alive.length && nodes.length < maxNodes && guard++ < 60) {
+    const dirs = new Map<number, THREE.Vector3>();
+    const dead = new Set<THREE.Vector3>();
+    for (const a of alive) {
+      let best = -1;
+      let bestD = influence * influence;
+      for (let i = 0; i < nodes.length; i++) {
+        const d = nodes[i].p.distanceToSquared(a);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+      if (best < 0) continue;
+      if (bestD < kill * kill) {
+        dead.add(a);
+        continue;
+      }
+      const d = a.clone().sub(nodes[best].p).normalize();
+      const acc = dirs.get(best);
+      if (acc) acc.add(d);
+      else dirs.set(best, d);
     }
-  };
-  grow(new THREE.Vector3(0, 0, 0), new THREE.Vector3((rng() - 0.5) * 0.2, 1, (rng() - 0.5) * 0.2).normalize(), height * 0.42, height * 0.047, depth);
+    if (dead.size) alive = alive.filter((a) => !dead.has(a));
+    if (!dirs.size) break;
+    for (const [idx, dir] of dirs) {
+      if (nodes.length >= maxNodes) break;
+      const from = nodes[idx].p;
+      const d = dir.clone().normalize();
+      d.y += 0.12; // light tropism keeps the crown reaching upward
+      d.normalize();
+      const p = from.clone().addScaledVector(d, step);
+      const r = Math.max(height * 0.006, nodes[idx].r * 0.93);
+      nodes.push({ p, parent: idx, r });
+    }
+  }
+  // Segments: parent -> child, with tip flags for the leaf/snow caps.
+  const hasChild = new Set<number>();
+  nodes.forEach((n) => {
+    if (n.parent >= 0) hasChild.add(n.parent);
+  });
+  const segs: Seg[] = [];
+  for (let i = 1; i < nodes.length; i++) {
+    const n = nodes[i];
+    const par = nodes[n.parent];
+    segs.push({ a: par.p, b: n.p, r: n.r, tip: !hasChild.has(i) });
+  }
+  // A couple of low side roots / dead twigs for silhouette interest, seeded.
+  const twigs = 2 + Math.floor(rng() * 2);
+  for (let i = 0; i < twigs; i++) {
+    const ang = rng() * Math.PI * 2;
+    const base = new THREE.Vector3(lean.x * trunkH * 0.25, trunkH * 0.25, lean.z * trunkH * 0.25);
+    const dir = new THREE.Vector3(Math.cos(ang), 0.55 + rng() * 0.4, Math.sin(ang)).normalize();
+    const end = base.clone().addScaledVector(dir, height * (0.16 + rng() * 0.14));
+    segs.push({ a: base, b: end, r: height * 0.014, tip: true });
+  }
+  void up;
   return segs;
 }
 
@@ -402,9 +476,9 @@ export const BranchTree: React.FC<{
   shadow?: boolean;
 }> = ({ position, height = 3.2, seed = 7, color = "#4A3322", depth = 4, snow = false, shadow = true }) => {
   const geo = useMemo(() => new THREE.CylinderGeometry(0.72, 1, 1, 6), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.9 }), [color]);
+  const mat = useMemo(() => pbr("bark", color, { roughness: 0.92, metalness: 0, bump: 0.06, repeat: [1, 2], seed: seed + 3 }), [color, seed]);
   const snowGeo = useMemo(() => new THREE.SphereGeometry(1, 7, 5), []);
-  const snowMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#E6F0FF", roughness: 0.85 }), []);
+  const snowMat = useMemo(() => pbr("snow", "#E6F0FF", { roughness: 0.82, metalness: 0, bump: 0.03, repeat: [1, 1] }), []);
   const { segs, items, tips } = useMemo(() => {
     const s = growTree(seed, height, depth);
     const up = new THREE.Vector3(0, 1, 0);
@@ -468,7 +542,7 @@ export const Drift: React.FC<{
   color?: string;
   opacity?: number;
   additive?: boolean;
-  shape?: "plane" | "sphere";
+  shape?: "plane" | "sphere" | "streak" | "leaf";
 }> = ({ frame, center, area, yRange, count, seed = 3, fall = 1, sway = 0.3, size = 0.05, color = "#FFFFFF", opacity = 0.8, additive = true, shape = "plane" }) => {
   const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   const mat = useMemo(() => {
@@ -509,8 +583,20 @@ export const Drift: React.FC<{
       const xx = center[0] + bx + Math.sin(t * 1.5 + ph) * sway * sp;
       const zz = center[2] + bz + Math.cos(t * 1.1 + ph * 1.3) * sway * 0.6;
       o.position.set(xx, yy, zz);
-      o.rotation.set(0, 0, ph + t * 0.25 * (i % 2 ? 1 : -1));
-      o.scale.setScalar(base * sphereK * depth);
+      if (shape === "streak") {
+        // fast rain / snow streak: thin vertical sliver, tilted by the wind
+        o.rotation.set(0, ph, 0.28 + ph * 0.18);
+        const s = base * 1.8 * depth;
+        o.scale.set(s, s * 6.5, 1);
+      } else if (shape === "leaf") {
+        // tumbling leaf: fluttering quad with per-instance tilt
+        o.rotation.set(ph * 2.1 + t * 0.7, ph * 3.3 + t * 0.9 * (i % 2 ? 1 : -1), ph + t * 1.3 * (i % 2 ? 1 : -1));
+        const s = base * 0.85 * depth;
+        o.scale.set(s * 1.6, s, 1);
+      } else {
+        o.rotation.set(0, 0, ph + t * 0.25 * (i % 2 ? 1 : -1));
+        o.scale.setScalar(base * sphereK * depth);
+      }
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
     }
@@ -530,9 +616,9 @@ export const Pine: React.FC<{
   snow?: boolean;
   shadow?: boolean;
 }> = ({ position, height = 4.2, radius = 1.0, color = "#1E3A34", snow = false, shadow = true }) => {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }), [color]);
-  const snowMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#E4EEFC", roughness: 0.9 }), []);
-  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ color: "#3A2A20", roughness: 0.9 }), []);
+  const mat = useMemo(() => pbr("foliage", color, { roughness: 0.95, metalness: 0, bump: 0.05, repeat: [2, 3], seed: 11 }), [color]);
+  const snowMat = useMemo(() => pbr("snow", "#E4EEFC", { roughness: 0.88, metalness: 0, bump: 0.03 }), []);
+  const trunkMat = useMemo(() => pbr("bark", "#3A2A20", { roughness: 0.92, metalness: 0, bump: 0.06, repeat: [1, 2], seed: 5 }), []);
   const tiers = [0, 1, 2, 3];
   const parts = tiers.map((i) => {
     const k = i / (tiers.length - 1);
@@ -600,43 +686,40 @@ export const WindowPane: React.FC<{
   lit?: boolean;
   warm?: string;
   dark?: string;
-}> = ({ position, width = 0.7, height = 1.0, rotationY = 0, lit = true, warm = "#FFC776", dark = "#0E1526" }) => (
-  <group position={position} rotation={[0, rotationY, 0]}>
-    <mesh>
-      <planeGeometry args={[width, height]} />
-      <meshStandardMaterial
-        color={lit ? warm : dark}
-        emissive={lit ? warm : "#000000"}
-        emissiveIntensity={lit ? 1.0 : 0}
-        roughness={0.4}
-        toneMapped={false}
-      />
-    </mesh>
-    {/* cream trim, thin mullions */}
-    <mesh position={[0, height / 2 + 0.035, 0.01]}>
-      <boxGeometry args={[width + 0.14, 0.07, 0.05]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    <mesh position={[0, -height / 2 - 0.035, 0.01]}>
-      <boxGeometry args={[width + 0.14, 0.07, 0.05]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    <mesh position={[-width / 2 - 0.035, 0, 0.01]}>
-      <boxGeometry args={[0.07, height, 0.05]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    <mesh position={[width / 2 + 0.035, 0, 0.01]}>
-      <boxGeometry args={[0.07, height, 0.05]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    <mesh position={[0, 0, 0.02]}>
-      <boxGeometry args={[0.025, height, 0.03]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    <mesh position={[0, 0, 0.02]}>
-      <boxGeometry args={[width, 0.025, 0.03]} />
-      <meshStandardMaterial color="#EADFC6" roughness={0.7} />
-    </mesh>
-    {lit && <Glow position={[0, 0, 0.06]} size={[width * 2.6, height * 2.2]} rgb="255,180,95" opacity={0.22} />}
-  </group>
-);
+}> = ({ position, width = 0.7, height = 1.0, rotationY = 0, lit = true, warm = "#FFC776", dark = "#0E1526" }) => {
+  const trimMat = pbr("paint", "#EADFC6", { roughness: 0.7, metalness: 0.02, bump: 0.025, repeat: [1, 1], seed: 4 });
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh>
+        <planeGeometry args={[width, height]} />
+        <meshStandardMaterial
+          color={lit ? warm : dark}
+          emissive={lit ? warm : "#000000"}
+          emissiveIntensity={lit ? 1.0 : 0}
+          roughness={0.4}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* painted wood trim, thin mullions */}
+      <mesh position={[0, height / 2 + 0.035, 0.01]} material={trimMat}>
+        <boxGeometry args={[width + 0.14, 0.07, 0.05]} />
+      </mesh>
+      <mesh position={[0, -height / 2 - 0.035, 0.01]} material={trimMat}>
+        <boxGeometry args={[width + 0.14, 0.07, 0.05]} />
+      </mesh>
+      <mesh position={[-width / 2 - 0.035, 0, 0.01]} material={trimMat}>
+        <boxGeometry args={[0.07, height, 0.05]} />
+      </mesh>
+      <mesh position={[width / 2 + 0.035, 0, 0.01]} material={trimMat}>
+        <boxGeometry args={[0.07, height, 0.05]} />
+      </mesh>
+      <mesh position={[0, 0, 0.02]} material={trimMat}>
+        <boxGeometry args={[0.025, height, 0.03]} />
+      </mesh>
+      <mesh position={[0, 0, 0.02]} material={trimMat}>
+        <boxGeometry args={[width, 0.025, 0.03]} />
+      </mesh>
+      {lit && <Glow position={[0, 0, 0.06]} size={[width * 2.6, height * 2.2]} rgb="255,180,95" opacity={0.22} />}
+    </group>
+  );
+};

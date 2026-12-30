@@ -1,9 +1,8 @@
 import React, { useEffect } from "react";
 import * as THREE from "three";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "three";
-import { ACESFilmicToneMapping } from "three";
+import { PostFX } from "./scene/postfx";
 import { ThreeCanvas } from "@remotion/three";
 import {
   AbsoluteFill,
@@ -131,6 +130,7 @@ const Lighting: React.FC = () => {
         shadow-camera-far={shadows.far}
         shadow-bias={shadows.bias}
         shadow-normalBias={shadows.normalBias}
+        shadow-radius={shadows.radius}
       />
 
       <directionalLight position={toVec3(set.rim.position)} color={set.rim.color} intensity={set.rim.intensity} />
@@ -242,10 +242,10 @@ export const MainShort: React.FC = () => {
       <ThreeCanvas
         width={width}
         height={height}
-        shadows
+        shadows="soft"
         gl={{
-          toneMapping: ACESFilmicToneMapping,
-          toneMappingExposure: cinematic.exposure,
+          // Tone mapping is applied by the post stack (ACES filmic) after the mood grade.
+          toneMapping: THREE.NoToneMapping,
           antialias: true,
         }}
         camera={{
@@ -259,17 +259,7 @@ export const MainShort: React.FC = () => {
         <CameraRig />
         <StorySets />
 
-        <EffectComposer multisampling={0}>
-          <Bloom
-            mipmapBlur
-            resolutionScale={cinematic.bloomResolutionScale}
-            luminanceThreshold={cinematic.bloomThreshold}
-            luminanceSmoothing={cinematic.bloomSmoothing}
-            intensity={cinematic.bloomIntensity}
-            radius={cinematic.bloomRadius}
-          />
-          <Vignette eskil={false} offset={cinematic.vignetteOffset} darkness={cinematic.vignetteDarkness} />
-        </EffectComposer>
+        <PostFX />
       </ThreeCanvas>
 
       {/* Gentle bottom weight for the caption area. */}

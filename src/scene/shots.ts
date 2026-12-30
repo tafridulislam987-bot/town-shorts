@@ -175,7 +175,7 @@ const SHOT_SPECS: ShotSpec[] = [
   { id: "wet_hall_empty", scene: "hallway_wet", beat: "wet_wide", name: "Empty dark hallway wide", framing: "WS", line: 22, at: 0, from: [0.0, 1.4, 2.5], to: [0.0, 1.3, 1.7], look: [0, 1.0, -3.6], fov: 42, expression: "worried" },
 
   // ---------------- Line 23: My mom was asleep downstairs. And those bare footprints were already past the linen closet.
-  { id: "mom_asleep", scene: "mom_room", beat: "mom", name: "Mom asleep under dark covers downstairs, eyes peacefully shut", framing: "MS", line: 23, at: 0, from: [0.42, 1.42, 1.55], to: [0.3, 1.32, 1.25], look: [0.02, 0.62, -0.85], fov: 42, expression: "eyes-closed" },
+  { id: "mom_asleep", scene: "mom_room", beat: "mom", name: "Mom asleep under dark covers downstairs, eyes peacefully shut", framing: "MS", line: 23, at: 0, from: [0.58, 2.3, 0.5], to: [0.42, 2.08, 0.08], look: [0.05, 0.72, -1.16], fov: 40, expression: "eyes-closed" },
   { id: "linen_closet", scene: "hallway_wet", beat: "linen", name: "Clean flat paneled white linen closet door, wet prints already past it", framing: "MS", line: 23, at: 0.5, word: "those", from: [1.0, 1.3, 0.5], to: [0.85, 1.22, -0.1], look: [-1.15, 1.08, -1.9], fov: 42, expression: "shocked" },
   { id: "stairs_down", scene: "hallway_wet", beat: "stairs", name: "Stairs and front door at hall end", framing: "MS", line: 23, at: 0.8, word: "linen", from: [0.85, 1.2, -2.2], to: [0.65, 1.25, -3.0], look: [-0.25, 0.1, -5.8], fov: 42, expression: "shocked" },
 
@@ -405,7 +405,7 @@ export const PREVIEW_STILLS: Array<{ shotId: string; at: number }> = [
   { shotId: "window_snow_wide", at: 0.6 },
   { shotId: "mom_asleep", at: 0.5 },
   { shotId: "room_wide", at: 0.5 },
-  { shotId: "bed_smile", at: 0.5 },
+  { shotId: "hall_wide", at: 0.5 },
   { shotId: "doorknob_turn", at: 0.55 },
   { shotId: "topdown_prints_2", at: 0.55 },
   { shotId: "wet_hall_ms", at: 0.6 },

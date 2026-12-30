@@ -3,7 +3,9 @@ import * as THREE from "three";
 import { FPS } from "../styleConfig";
 import type { Shot } from "./shots";
 import { Baseboard, DoorFrame, DressedCharacter, FramedArt, RESIDENT_DEF, SwitchPlate } from "./actors";
-import { BareFoot, BootPrint, BranchTree, ContactShadow, Glow, LightShaft, WindowPane, type V3 } from "./world";
+import { BareFoot, BootPrint, BranchTree, ContactShadow, Drift, Glow, LightShaft, WindowPane, type V3 } from "./world";
+import { pbrProps } from "./pbr";
+import { CloudSky, HorizonRings, MOODS } from "./atmosphere";
 import {
   makeConcreteTexture,
   makePlasterTexture,
@@ -37,7 +39,7 @@ export const HallwayIntro: React.FC<SceneProps> = ({ shot, progress }) => {
       </mesh>
       <mesh position={[0, CEIL, -1]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[2.8, 8.2]} />
-        <meshStandardMaterial color="#141B2E" roughness={0.9} />
+        <meshStandardMaterial {...pbrProps("plaster", "#141B2E", { roughness: 0.9, bump: 0.035, repeat: [3, 3], seed: 3 })} />
       </mesh>
       <mesh position={[0, CEIL / 2, -5]} castShadow receiveShadow>
         <boxGeometry args={[2.8, CEIL, 0.12]} />
@@ -55,7 +57,7 @@ export const HallwayIntro: React.FC<SceneProps> = ({ shot, progress }) => {
       {[-1.33, 1.33].map((x) => (
         <mesh key={x} position={[x, 0.5, -1]}>
           <boxGeometry args={[0.03, 0.9, 8.0]} />
-          <meshStandardMaterial color="#28324E" roughness={0.8} />
+          <meshStandardMaterial {...pbrProps("paint", "#28324E", { roughness: 0.8, bump: 0.035, repeat: [3, 1], seed: 6 })} />
         </mesh>
       ))}
       <Baseboard position={[-1.32, 0.07, -1]} length={8} rotationY={Math.PI / 2} />
@@ -66,11 +68,11 @@ export const HallwayIntro: React.FC<SceneProps> = ({ shot, progress }) => {
       {/* runner rug */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -1.1]} receiveShadow>
         <planeGeometry args={[1.0, 7.0]} />
-        <meshStandardMaterial color="#6A2020" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#6A2020", { roughness: 0.95, bump: 0.05, repeat: [2, 6], seed: 16 })} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, -1.1]}>
         <planeGeometry args={[0.78, 6.8]} />
-        <meshStandardMaterial color="#7E2A26" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#7E2A26", { roughness: 0.95, bump: 0.05, repeat: [2, 6], seed: 16 })} />
       </mesh>
       {/* framed art + light switch + wall sconce */}
       <FramedArt position={[1.32, 1.72, -1.3]} rotationY={-Math.PI / 2} kind={0} />
@@ -165,13 +167,13 @@ export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
       {/* base cabinets + counter (back wall, right of fridge) */}
       <mesh position={[1.55, 0.46, -2.02]} castShadow receiveShadow>
         <boxGeometry args={[2.2, 0.9, 0.68]} />
-        <meshStandardMaterial color="#43647A" roughness={0.55} />
+        <meshStandardMaterial {...pbrProps("paint", "#43647A", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
       </mesh>
       {[0.72, 1.55, 2.38].map((x) => (
         <React.Fragment key={x}>
           <mesh position={[x, 0.48, -1.67]}>
             <boxGeometry args={[0.72, 0.72, 0.03]} />
-            <meshStandardMaterial color="#36566C" roughness={0.55} />
+            <meshStandardMaterial {...pbrProps("paint", "#36566C", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
           </mesh>
           <mesh position={[x + 0.26, 0.72, -1.64]}>
             <sphereGeometry args={[0.03, 10, 8]} />
@@ -181,33 +183,33 @@ export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
       ))}
       <mesh position={[1.55, 0.94, -2.0]} castShadow receiveShadow>
         <boxGeometry args={[2.3, 0.06, 0.76]} />
-        <meshStandardMaterial color="#23262E" roughness={0.32} metalness={0.1} />
+        <meshStandardMaterial {...pbrProps("stone", "#23262E", { roughness: 0.32, metalness: 0.1, bump: 0.04, repeat: [3, 1], seed: 19 })} />
       </mesh>
       {/* upper cabinets */}
       <mesh position={[1.55, 2.22, -2.2]} castShadow>
         <boxGeometry args={[2.2, 0.72, 0.4]} />
-        <meshStandardMaterial color="#43647A" roughness={0.55} />
+        <meshStandardMaterial {...pbrProps("paint", "#43647A", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
       </mesh>
       {[0.72, 1.55, 2.38].map((x) => (
         <mesh key={x} position={[x, 2.22, -1.99]}>
           <boxGeometry args={[0.7, 0.66, 0.03]} />
-          <meshStandardMaterial color="#36566C" roughness={0.55} />
+          <meshStandardMaterial {...pbrProps("paint", "#36566C", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
         </mesh>
       ))}
       {/* right-wall counter + drawers */}
       <mesh position={[2.42, 0.45, 0.15]} castShadow receiveShadow>
         <boxGeometry args={[0.52, 0.88, 2.8]} />
-        <meshStandardMaterial color="#43647A" roughness={0.55} />
+        <meshStandardMaterial {...pbrProps("paint", "#43647A", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
       </mesh>
       <mesh position={[2.4, 0.92, 0.15]} castShadow receiveShadow>
         <boxGeometry args={[0.58, 0.06, 2.9]} />
-        <meshStandardMaterial color="#23262E" roughness={0.32} metalness={0.1} />
+        <meshStandardMaterial {...pbrProps("stone", "#23262E", { roughness: 0.32, metalness: 0.1, bump: 0.04, repeat: [3, 1], seed: 19 })} />
       </mesh>
       {[-1.0, -0.3, 0.4, 1.1].map((z) => (
         <React.Fragment key={z}>
           <mesh position={[2.15, 0.46, z]}>
             <boxGeometry args={[0.03, 0.72, 0.62]} />
-            <meshStandardMaterial color="#36566C" roughness={0.55} />
+            <meshStandardMaterial {...pbrProps("paint", "#36566C", { roughness: 0.55, bump: 0.04, repeat: [2, 2], seed: 6, metalness: 0.02 })} />
           </mesh>
           <mesh position={[2.12, 0.7, z + 0.22]}>
             <sphereGeometry args={[0.03, 10, 8]} />
@@ -218,7 +220,7 @@ export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
       {/* kettle + fruit bowl props on the counter */}
       <mesh position={[0.75, 1.06, -1.98]} castShadow>
         <cylinderGeometry args={[0.11, 0.14, 0.2, 14]} />
-        <meshStandardMaterial color="#B8BEC8" metalness={0.7} roughness={0.3} />
+        <meshStandardMaterial {...pbrProps("metal", "#B8BEC8", { metalness: 0.7, roughness: 0.3, bump: 0.03, repeat: [1, 2], seed: 9 })} />
       </mesh>
       <mesh position={[1.9, 1.0, -1.98]} castShadow>
         <cylinderGeometry args={[0.2, 0.13, 0.09, 16]} />
@@ -367,7 +369,8 @@ export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
 // ===========================================================================
 // porch_night — bracketed lantern clicks on over the doormat and street
 // ===========================================================================
-export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
+export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
+  const porchNightMood = MOODS.porch_night;
   const grassTex = useMemo(() => makeSplatGrassTexture("night"), []);
   const concreteTex = useMemo(() => makeConcreteTexture("#8A867C"), []);
   const woodTex = useMemo(() => makeWoodPlankTexture("#6A4A30", "#3A2418", "#8A6444"), []);
@@ -385,6 +388,9 @@ export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
         <sphereGeometry args={[70, 24, 14]} />
         <meshBasicMaterial map={skyTex} side={THREE.BackSide} toneMapped={false} depthWrite={false} />
       </mesh>
+      {/* drifting night cloud shells + indigo ridge rings for deep parallax */}
+      <CloudSky mood={porchNightMood} frame={frame} horizon={-2} scale={0.82} />
+      <HorizonRings mood={porchNightMood} y={-0.3} seed={23} radii={[[28, 40, 3, 9, porchNightMood.ridgeColor], [40, 54, 6, 15, porchNightMood.ridgeFar], [56, 70, 9, 22, porchNightMood.ridgeFar]]} />
       <mesh position={[10, 16, -34]}>
         <sphereGeometry args={[1.5, 16, 12]} />
         <meshBasicMaterial color="#EAF0FF" toneMapped={false} />
@@ -397,28 +403,28 @@ export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 6.9]} receiveShadow>
         <planeGeometry args={[40, 0.7]} />
-        <meshStandardMaterial color="#60667A" roughness={0.8} />
+        <meshStandardMaterial {...pbrProps("stone", "#60667A", { roughness: 0.8, bump: 0.04, repeat: [8, 1], seed: 19 })} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 9.3]} receiveShadow>
         <planeGeometry args={[40, 4.2]} />
-        <meshStandardMaterial color="#1E2232" roughness={0.32} metalness={0.15} />
+        <meshStandardMaterial {...pbrProps("asphalt", "#1E2232", { roughness: 0.34, metalness: 0.15, bump: 0.05, repeat: [10, 2], seed: 23 })} />
       </mesh>
       {/* opposite side of the street: lit neighbor houses, trees, streetlamp */}
       {[[-9, 0], [0.5, 1], [9.5, 2]].map(([x, i]) => (
         <group key={i} position={[x, 0, 16.5]}>
           <mesh position={[0, 1.6, 0]} castShadow>
             <boxGeometry args={[6.4, 3.2, 4.8]} />
-            <meshStandardMaterial color={["#3B4A6E", "#4C3E62", "#3E5248"][i as number]} roughness={0.85} />
+            <meshStandardMaterial {...pbrProps("siding", ["#3B4A6E", "#4C3E62", "#3E5248"][i as number], { roughness: 0.85, bump: 0.06, repeat: [3, 2], seed: 21 })} />
           </mesh>
           <mesh position={[0, 3.9, 0]} rotation={[0, Math.PI / 4, 0]} scale={[5.2, 1.5, 4.0]}>
             <coneGeometry args={[1, 1, 4, 1]} />
-            <meshStandardMaterial color="#33293A" roughness={0.8} />
+            <meshStandardMaterial {...pbrProps("roof", "#33293A", { roughness: 0.8, bump: 0.09, repeat: [4, 3], seed: 33 })} />
           </mesh>
           <WindowPane position={[-1.6, 1.8, -2.42]} rotationY={Math.PI} width={0.7} height={0.95} lit={i !== 1} />
           <WindowPane position={[1.5, 1.8, -2.42]} rotationY={Math.PI} width={0.7} height={0.95} lit />
           <mesh position={[0.1, 1.0, -2.44]}>
             <boxGeometry args={[0.8, 1.95, 0.06]} />
-            <meshStandardMaterial color="#4A2A1A" roughness={0.6} />
+            <meshStandardMaterial {...pbrProps("wood", "#4A2A1A", { roughness: 0.62, bump: 0.05, repeat: [1, 2], seed: 31 })} />
           </mesh>
         </group>
       ))}
@@ -428,11 +434,11 @@ export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
       {/* streetlamp across the road */}
       <mesh position={[3.4, 1.7, 7.0]} castShadow>
         <cylinderGeometry args={[0.055, 0.08, 3.4, 8]} />
-        <meshStandardMaterial color="#14161F" roughness={0.6} metalness={0.3} />
+        <meshStandardMaterial {...pbrProps("metal", "#14161F", { roughness: 0.55, metalness: 0.45, bump: 0.025, repeat: [1, 2], seed: 9 })} />
       </mesh>
       <mesh position={[3.4, 3.46, 7.0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.03, 0.03, 0.5, 6]} />
-        <meshStandardMaterial color="#14161F" roughness={0.6} metalness={0.3} />
+        <meshStandardMaterial {...pbrProps("metal", "#14161F", { roughness: 0.55, metalness: 0.45, bump: 0.025, repeat: [1, 2], seed: 9 })} />
       </mesh>
       <mesh position={[3.12, 3.38, 7.0]}>
         <sphereGeometry args={[0.18, 12, 10]} />
@@ -440,26 +446,27 @@ export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
       </mesh>
       <Glow position={[3.12, 3.36, 7.0]} size={[2.8, 2.8]} rgb="255,196,120" opacity={0.34} />
       <LightShaft from={[3.12, 3.34, 7.0]} to={[3.0, 0.03, 7.2]} radius={1.5} color="#FFC27A" opacity={0.04} />
+      <Drift frame={frame} center={[3.1, 0, 7.0]} area={[2.2, 0, 2.2]} yRange={[0.3, 3.3]} count={20} seed={65} fall={0.09} sway={0.4} size={0.018} color="#FFD9A6" opacity={0.3} additive />
       <Glow position={[3.12, 0.02, 7.0]} size={[5.5, 5.5]} rgb="255,190,112" opacity={0.2} rotation={[-Math.PI / 2, 0, 0]} />
       <pointLight position={[3.12, 3.2, 7.0]} color="#FFC27A" intensity={3.6} distance={14} decay={2} />
 
       {/* hero house facade */}
       <mesh position={[0, 1.5, -2.74]} castShadow receiveShadow>
         <boxGeometry args={[6.6, 3.0, 0.26]} />
-        <meshStandardMaterial map={sidingTex} roughness={0.85} />
+        <meshStandardMaterial {...pbrProps("siding", "#ffffff", { roughness: 0.85, bump: 0.05, repeat: [4, 2], seed: 21 })} map={sidingTex} />
       </mesh>
       <mesh position={[0, 2.58, -2.6]} castShadow>
         <boxGeometry args={[6.8, 0.16, 0.34]} />
-        <meshStandardMaterial color="#E6DCC8" roughness={0.7} />
+        <meshStandardMaterial {...pbrProps("paint", "#E6DCC8", { roughness: 0.7, bump: 0.03, repeat: [1, 2], seed: 4 })} />
       </mesh>
       <mesh position={[0, 3.0, -2.9]} rotation={[0, Math.PI / 4, 0]} scale={[5.4, 1.6, 4.2]} castShadow>
         <coneGeometry args={[1, 1, 4, 1]} />
-        <meshStandardMaterial color="#33293A" roughness={0.8} />
+        <meshStandardMaterial {...pbrProps("roof", "#33293A", { roughness: 0.8, bump: 0.09, repeat: [4, 3], seed: 33 })} />
       </mesh>
       {[-3.32, 3.32].map((x) => (
         <mesh key={x} position={[x, 1.5, -2.6]}>
           <boxGeometry args={[0.12, 3.0, 0.06]} />
-          <meshStandardMaterial color="#E6DCC8" roughness={0.7} />
+          <meshStandardMaterial {...pbrProps("paint", "#E6DCC8", { roughness: 0.7, bump: 0.03, repeat: [1, 2], seed: 4 })} />
         </mesh>
       ))}
       {/* windows with cream mullions */}
@@ -470,40 +477,40 @@ export const PorchNight: React.FC<SceneProps> = ({ shot, progress }) => {
       {/* porch deck, steps, follow-on path */}
       <mesh position={[0, 0.1, -1.15]} castShadow receiveShadow>
         <boxGeometry args={[5.4, 0.2, 2.9]} />
-        <meshStandardMaterial map={woodTex} roughness={0.6} />
+        <meshStandardMaterial {...pbrProps("wood", "#ffffff", { roughness: 0.62, bump: 0.055, repeat: [3, 3], seed: 41 })} map={woodTex} />
       </mesh>
       <mesh position={[0, 0.05, 0.57]} castShadow receiveShadow>
         <boxGeometry args={[2.0, 0.1, 0.56]} />
-        <meshStandardMaterial map={woodTex} roughness={0.6} />
+        <meshStandardMaterial {...pbrProps("wood", "#ffffff", { roughness: 0.62, bump: 0.055, repeat: [3, 3], seed: 41 })} map={woodTex} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 3.9]} receiveShadow>
         <planeGeometry args={[1.9, 5.8]} />
-        <meshStandardMaterial map={concreteTex} color="#B4B0A6" roughness={0.3} metalness={0.05} />
+        <meshStandardMaterial {...pbrProps("stone", "#B4B0A6", { roughness: 0.34, metalness: 0.05, bump: 0.045, repeat: [3, 4], seed: 19 })} map={concreteTex} />
       </mesh>
       {/* doormat */}
       <mesh position={[0, 0.215, -1.95]} receiveShadow>
         <boxGeometry args={[0.95, 0.03, 0.56]} />
-        <meshStandardMaterial color="#7A2A24" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#7A2A24", { roughness: 0.95, bump: 0.05, repeat: [2, 5], seed: 16 })} />
       </mesh>
       <mesh position={[0, 0.232, -1.95]}>
         <boxGeometry args={[0.78, 0.012, 0.4]} />
-        <meshStandardMaterial color="#8E3A30" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#8E3A30", { roughness: 0.95, bump: 0.05, repeat: [2, 5], seed: 16 })} />
       </mesh>
       {/* porch columns, railing, roof */}
       {[-2.42, 2.42].map((x) => (
         <group key={x}>
           <mesh position={[x, 1.42, 0.02]} castShadow>
             <boxGeometry args={[0.16, 2.5, 0.16]} />
-            <meshStandardMaterial color="#E8E0CE" roughness={0.7} />
+            <meshStandardMaterial {...pbrProps("paint", "#E8E0CE", { roughness: 0.7, bump: 0.03, repeat: [1, 2], seed: 4 })} />
           </mesh>
           <mesh position={[x, 0.95, -1.15]} castShadow>
             <boxGeometry args={[0.1, 0.1, 2.7]} />
-            <meshStandardMaterial color="#E8E0CE" roughness={0.7} />
+            <meshStandardMaterial {...pbrProps("paint", "#E8E0CE", { roughness: 0.7, bump: 0.03, repeat: [1, 2], seed: 4 })} />
           </mesh>
           {[-2.2, -1.7, -1.2, -0.7, -0.2].map((z) => (
             <mesh key={z} position={[x, 0.55, z]}>
               <boxGeometry args={[0.06, 0.8, 0.06]} />
-              <meshStandardMaterial color="#E8E0CE" roughness={0.7} />
+              <meshStandardMaterial {...pbrProps("paint", "#E8E0CE", { roughness: 0.7, bump: 0.03, repeat: [1, 2], seed: 4 })} />
             </mesh>
           ))}
         </group>
@@ -602,7 +609,7 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
       </mesh>
       <mesh position={[0, CEIL, -1]} rotation={[Math.PI / 2, 0, 0]}>
         <planeGeometry args={[2.8, 8.2]} />
-        <meshStandardMaterial color="#141B2E" roughness={0.9} />
+        <meshStandardMaterial {...pbrProps("plaster", "#141B2E", { roughness: 0.9, bump: 0.035, repeat: [3, 3], seed: 3 })} />
       </mesh>
       {/* back wall with open doorway */}
       <mesh position={[-0.95, CEIL / 2, -5]} castShadow receiveShadow>
@@ -644,11 +651,11 @@ export const HallwayResident: React.FC<SceneProps> = ({ frame, shot, progress })
       {/* runner rug */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -1.1]} receiveShadow>
         <planeGeometry args={[1.0, 7.0]} />
-        <meshStandardMaterial color="#6A2020" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#6A2020", { roughness: 0.95, bump: 0.05, repeat: [2, 6], seed: 16 })} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, -1.1]}>
         <planeGeometry args={[0.78, 6.8]} />
-        <meshStandardMaterial color="#7E2A26" roughness={0.95} />
+        <meshStandardMaterial {...pbrProps("fabric", "#7E2A26", { roughness: 0.95, bump: 0.05, repeat: [2, 6], seed: 16 })} />
       </mesh>
       {/* art, switch, cool window light + warm sconce */}
       <FramedArt position={[1.32, 1.74, -0.5]} rotationY={-Math.PI / 2} kind={0} />
@@ -821,11 +828,11 @@ export const HallwayWet: React.FC<SceneProps> = ({ frame, shot, progress }) => {
           <group key={i}>
             <mesh position={[0, top - 0.075, z]} castShadow receiveShadow>
               <boxGeometry args={[2.8, 0.15, 0.27]} />
-              <meshStandardMaterial map={woodTex} roughness={0.6} />
+              <meshStandardMaterial {...pbrProps("wood", "#ffffff", { roughness: 0.62, bump: 0.055, repeat: [3, 3], seed: 41 })} map={woodTex} />
             </mesh>
             <mesh position={[0, top + 0.006, z]}>
               <boxGeometry args={[0.72, 0.012, 0.2]} />
-              <meshStandardMaterial color="#6A2020" roughness={0.95} />
+              <meshStandardMaterial {...pbrProps("fabric", "#6A2020", { roughness: 0.95, bump: 0.05, repeat: [2, 6], seed: 16 })} />
             </mesh>
             <ContactShadow position={[0, top + 0.014, z + 0.12]} size={[2.6, 0.3]} opacity={0.28} />
           </group>
