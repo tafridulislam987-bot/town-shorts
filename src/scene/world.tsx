@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
+import { useCurrentFrame } from "remotion";
 import { makeRadialAlphaTexture } from "./roomTextures";
 import { mulberry32 } from "./utils";
 import { pbr } from "./pbr";
+import { spaceColonise, type Biome, type BranchSegment } from "./spaceColonize";
 
 export type V3 = [number, number, number];
 
@@ -22,26 +24,45 @@ export const Instanced: React.FC<{
   mat: THREE.Material;
   items: Xf[];
   shadow?: boolean;
-}> = ({ geo, mat, items, shadow = true }) => {
-  const mesh = useMemo(() => {
+  /** Per-instance yaw/tilt/scale/colour variation (never clone-looking props). */
+  vary?: { yaw?: boolean; tilt?: number; scale?: number; tint?: number; seed?: number };
+  /** Optional batch of soft contact-shadow decals under every instance. */
+  contact?: { size?: number; opacity?: number };
+}> = ({ geo, mat, items, shadow = true, vary, contact }) => {
+  const built = useMemo(() => {
     const m = new THREE.InstancedMesh(geo, mat, Math.max(1, items.length));
     const o = new THREE.Object3D();
     const color = new THREE.Color();
+    const rng = mulberry32(vary?.seed ?? 9173);
     const hasColor = items.some((it) => it.c);
+    const tilt = ((vary?.tilt ?? 0) * Math.PI) / 180;
+    const scl = vary?.scale ?? 0;
+    const tint = vary?.tint ?? 0;
     items.forEach((it, i) => {
       o.position.set(it.p[0], it.p[1], it.p[2]);
       if (it.q) o.quaternion.copy(it.q);
       else {
         const r = it.r ?? [0, 0, 0];
-        o.rotation.set(r[0], r[1], r[2]);
+        o.rotation.set(r[0] + (rng() - 0.5) * 2 * tilt, r[1] + (vary?.yaw === false ? 0 : rng() * Math.PI * 2), r[2] + (rng() - 0.5) * 2 * tilt);
       }
       const s = it.s ?? 1;
-      if (typeof s === "number") o.scale.setScalar(s);
-      else o.scale.set(s[0], s[1], s[2]);
+      const k = 1 + (rng() - 0.5) * 2 * scl;
+      if (typeof s === "number") o.scale.setScalar(s * k);
+      else o.scale.set(s[0] * k, s[1] * (1 + (rng() - 0.5) * 2 * scl), s[2] * k);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      if (hasColor) {
-        color.set(it.c ?? "#ffffff");
+      if (hasColor || tint > 0) {
+        if (it.c) {
+          color.set(it.c);
+          if (tint > 0) {
+            const hsl = { h: 0, s: 0, l: 0 };
+            color.getHSL(hsl);
+            color.setHSL((hsl.h + (rng() - 0.5) * tint * 0.4 + 1) % 1, Math.min(1, Math.max(0, hsl.s + (rng() - 0.5) * tint)), Math.min(1, Math.max(0, hsl.l * (1 + (rng() - 0.5) * tint * 1.3))));
+          }
+        } else {
+          const v = 1 + (rng() - 0.5) * 2 * tint;
+          color.setRGB(v, v, v);
+        }
         m.setColorAt(i, color);
       }
     });
@@ -51,9 +72,44 @@ export const Instanced: React.FC<{
     m.castShadow = shadow;
     m.receiveShadow = true;
     m.frustumCulled = false;
-    return m;
-  }, [geo, mat, items, shadow]);
-  return <primitive object={mesh} dispose={null} />;
+
+    let decals: THREE.InstancedMesh | null = null;
+    if (contact && items.length) {
+      const tex = makeRadialAlphaTexture("0,0,0", 0.9);
+      const dm = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: contact.opacity ?? 0.28, depthWrite: false, toneMapped: false });
+      const dg = new THREE.PlaneGeometry(1, 1);
+      dg.rotateX(-Math.PI / 2);
+      decals = new THREE.InstancedMesh(dg, dm, items.length);
+      decals.frustumCulled = false;
+      decals.renderOrder = 1;
+      const ck = contact.size ?? 1.7;
+      // Use the geometry's real bounds so tall cylinders (poles) sit on the ground.
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox!;
+      const gx = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z, 0.05);
+      const gy = Math.max(bb.max.y - bb.min.y, 0.05);
+      items.forEach((it, i) => {
+        const s = it.s ?? 1;
+        const sy = typeof s === "number" ? s : s[1];
+        const sx = typeof s === "number" ? s : Math.max(s[0], s[2]);
+        const baseY = it.p[1] - gy * sy * 0.5 + 0.012;
+        o.position.set(it.p[0], baseY, it.p[2]);
+        o.rotation.set(0, 0, 0);
+        const ds = Math.max(0.1, gx * sx * ck * 3.0);
+        o.scale.set(ds, 1, ds);
+        o.updateMatrix();
+        decals!.setMatrixAt(i, o.matrix);
+      });
+      decals.instanceMatrix.needsUpdate = true;
+    }
+    return { mesh: m, decals };
+  }, [geo, mat, items, shadow, vary, contact]);
+  return (
+    <>
+      <primitive object={built.mesh} dispose={null} />
+      {built.decals && <primitive object={built.decals} dispose={null} />}
+    </>
+  );
 };
 
 // ---------------------------------------------------------------------------
@@ -65,16 +121,23 @@ export const ContactShadow: React.FC<{
   opacity?: number;
   rotationY?: number;
   horizontal?: boolean;
-}> = ({ position, size = [1, 1], opacity = 0.5, rotationY = 0, horizontal = true }) => {
+  /** Height above ground; the decal fades smoothly as a prop lifts off. */
+  height?: number;
+  maxHeight?: number;
+}> = ({ position, size = [1, 1], opacity = 0.5, rotationY = 0, horizontal = true, height = 0, maxHeight = 0.9 }) => {
   const tex = useMemo(() => makeRadialAlphaTexture("0,0,0", 0.85), []);
+  const fade = Math.max(0, 1 - Math.min(1, height / Math.max(0.001, maxHeight)));
+  const op = opacity * fade * fade;
+  if (op <= 0.002) return null;
   return (
     <mesh
       position={position}
       rotation={horizontal ? [-Math.PI / 2, 0, rotationY] : [0, rotationY, 0]}
       scale={[size[0], size[1], 1]}
+      renderOrder={1}
     >
       <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={tex} transparent opacity={opacity} depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={tex} transparent opacity={op} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 };
@@ -105,62 +168,87 @@ export const Glow: React.FC<{
   );
 };
 
-// Feathered vertical gradient for light shafts: bright at the apex, fading softly
-// to zero at the bottom so beams never read as hard-edged cones.
-let beamTex: THREE.CanvasTexture | null = null;
-const getBeamTexture = (): THREE.CanvasTexture => {
-  if (beamTex) return beamTex;
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 256;
-  const ctx = c.getContext("2d")!;
-  ctx.clearRect(0, 0, 64, 256);
-  // canvas top = cone apex (v = 1), canvas bottom = cone mouth (v = 0)
-  const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, "rgba(255,255,255,0.0)");
-  g.addColorStop(0.07, "rgba(255,255,255,0.62)");
-  g.addColorStop(0.32, "rgba(255,255,255,0.3)");
-  g.addColorStop(0.7, "rgba(255,255,255,0.09)");
-  g.addColorStop(1.0, "rgba(255,255,255,0.0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
-  beamTex = tex;
-  return tex;
-};
+// Soft additive volumetric beam from an apex (`from`) out to `to`. The shader
+// feathers the cone, adds view-angle Fresnel fade, and animates subtle noise
+// breakup so shafts feel organic instead of hard triangles. Peak opacity is
+// capped at 0.18 so foreground silhouettes and captions stay crisp.
+const shaftVert = `
+  varying vec2 vUv;
+  varying vec3 vN;
+  varying vec3 vV;
+  void main() {
+    vUv = uv;
+    vN = normalize(normalMatrix * normal);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vV = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const shaftFrag = `
+  varying vec2 vUv;
+  varying vec3 vN;
+  varying vec3 vV;
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  uniform float uTime;
+  uniform float uSeed;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  void main() {
+    float axial = sin(clamp(vUv.y, 0.0, 1.0) * 3.14159);
+    axial = pow(max(axial, 0.0), 1.25);
+    float facing = smoothstep(0.03, 0.5, abs(dot(normalize(vN), normalize(vV))));
+    vec2 q = vec2(vUv.x * 5.0 + uSeed, vUv.y * 2.2 - uTime * 0.07);
+    float n = 0.62 + 0.38 * noise(q) * (0.65 + 0.35 * noise(q * 2.4 + 3.1));
+    float alpha = uOpacity * axial * (0.45 + 0.55 * facing) * n;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
 
-// Soft additive volumetric beam from an apex (`from`) out to `to`. The cone uses a
-// feathered gradient map and stays very faint (keep opacity within 0.03-0.07).
 export const LightShaft: React.FC<{
   from: V3;
   to: V3;
   radius: number;
   color?: string;
   opacity?: number;
-}> = ({ from, to, radius, color = "#FFD9A0", opacity = 0.05 }) => {
-  const tex = useMemo(() => getBeamTexture(), []);
-  const { mid, quat, len } = useMemo(() => {
+}> = ({ from, to, radius, color = "#FFD9A0", opacity = 0.06 }) => {
+  const frame = useCurrentFrame();
+  const { mid, quat, len, seed } = useMemo(() => {
     const f = new THREE.Vector3(...from);
     const t = new THREE.Vector3(...to);
-    const dir = f.clone().sub(t); // cone apex (+Y) sits at `from`
+    const dir = f.clone().sub(t);
     const length = Math.max(0.01, dir.length());
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    return { mid: f.clone().add(t).multiplyScalar(0.5), quat: q, len: length };
+    return { mid: f.clone().add(t).multiplyScalar(0.5), quat: q, len: length, seed: Math.abs(from[0] * 7 + from[2] * 3 + to[0] * 5) % 19 };
   }, [from, to]);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: shaftVert,
+        fragmentShader: shaftFrag,
+        uniforms: {
+          uColor: { value: new THREE.Color(color) },
+          uOpacity: { value: Math.min(0.18, Math.max(0.01, opacity)) },
+          uTime: { value: frame / 30 },
+          uSeed: { value: seed },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      }),
+    [color, opacity, seed, frame],
+  );
+  useEffect(() => () => mat.dispose(), [mat]);
   return (
     <mesh position={mid} quaternion={quat}>
       <coneGeometry args={[radius, len, 20, 1, true]} />
-      <meshBasicMaterial
-        map={tex}
-        color={color}
-        transparent
-        opacity={Math.min(0.07, opacity)}
-        depthWrite={false}
-        side={THREE.DoubleSide}
-        blending={THREE.AdditiveBlending}
-        toneMapped={false}
-      />
+      <primitive object={mat} attach="material" />
     </mesh>
   );
 };
@@ -369,101 +457,24 @@ export const BareFoot: React.FC<{
 // Attractor points fill a crown volume; the trunk and branches grow toward the
 // nearest attractors, then the attractor is consumed. No hand-placed branches.
 // ---------------------------------------------------------------------------
-type Seg = { a: THREE.Vector3; b: THREE.Vector3; r: number; tip: boolean };
+type Seg = BranchSegment;
 
+// Reusable space-colonisation skeleton. `depth` scales the attractor count;
+// deeper crowns get a cone / ellipsoid silhouette for species variety.
 export function growTree(seed: number, height = 3, depth = 4): Seg[] {
-  const rng = mulberry32(seed);
-  const crownR = height * 0.46;
-  // Build a short trunk with a slight lean, then colonise the crown.
-  const nodes: Array<{ p: THREE.Vector3; parent: number; r: number }> = [];
-  const trunkSteps = 5;
-  const lean = new THREE.Vector3((rng() - 0.5) * 0.22, 1, (rng() - 0.5) * 0.22).normalize();
-  const trunkH = height * 0.34;
-  for (let i = 0; i <= trunkSteps; i++) {
-    const t = i / trunkSteps;
-    nodes.push({
-      p: new THREE.Vector3(lean.x * trunkH * t, trunkH * t, lean.z * trunkH * t),
-      parent: i - 1,
-      r: height * 0.052 * (1 - 0.42 * t),
-    });
-  }
-  // Attractors: seeded crown lobes above the trunk.
-  const attractors: THREE.Vector3[] = [];
-  const count = 30 + depth * 5;
-  const lobes = 3 + Math.floor(rng() * 2);
-  for (let i = 0; i < count; i++) {
-    const ang = rng() * Math.PI * 2;
-    // shape the crown with a few asymmetric lobes so each seed reads differently
-    const lobe = Math.sin(ang * lobes + seed * 0.7) * 0.5 + 0.5;
-    const rad = crownR * (0.35 + 0.65 * Math.pow(rng(), 0.6)) * (0.6 + 0.4 * lobe);
-    const yy = trunkH + (height * 0.62 - trunkH) * (0.08 + 0.92 * rng());
-    attractors.push(new THREE.Vector3(Math.cos(ang) * rad, yy, Math.sin(ang) * rad));
-  }
-  const influence = height * 0.4;
-  const kill = height * 0.12;
-  const step = height * 0.085;
-  const maxNodes = 150;
-  const up = new THREE.Vector3(0, 1, 0);
-  let alive = attractors.slice();
-  let guard = 0;
-  while (alive.length && nodes.length < maxNodes && guard++ < 60) {
-    const dirs = new Map<number, THREE.Vector3>();
-    const dead = new Set<THREE.Vector3>();
-    for (const a of alive) {
-      let best = -1;
-      let bestD = influence * influence;
-      for (let i = 0; i < nodes.length; i++) {
-        const d = nodes[i].p.distanceToSquared(a);
-        if (d < bestD) {
-          bestD = d;
-          best = i;
-        }
-      }
-      if (best < 0) continue;
-      if (bestD < kill * kill) {
-        dead.add(a);
-        continue;
-      }
-      const d = a.clone().sub(nodes[best].p).normalize();
-      const acc = dirs.get(best);
-      if (acc) acc.add(d);
-      else dirs.set(best, d);
-    }
-    if (dead.size) alive = alive.filter((a) => !dead.has(a));
-    if (!dirs.size) break;
-    for (const [idx, dir] of dirs) {
-      if (nodes.length >= maxNodes) break;
-      const from = nodes[idx].p;
-      const d = dir.clone().normalize();
-      d.y += 0.12; // light tropism keeps the crown reaching upward
-      d.normalize();
-      const p = from.clone().addScaledVector(d, step);
-      const r = Math.max(height * 0.006, nodes[idx].r * 0.93);
-      nodes.push({ p, parent: idx, r });
-    }
-  }
-  // Segments: parent -> child, with tip flags for the leaf/snow caps.
-  const hasChild = new Set<number>();
-  nodes.forEach((n) => {
-    if (n.parent >= 0) hasChild.add(n.parent);
+  return spaceColonise({
+    seed,
+    height,
+    shape: depth >= 5 ? "cone" : depth <= 3 ? "ellipsoid" : "sphere",
+    attractors: 30 + depth * 5,
+    killDistance: height * 0.12,
+    influenceRadius: height * 0.4,
+    stepLength: height * 0.085,
+    pipeExponent: 2.2 + (depth % 3) * 0.05,
+    baseRadius: height * 0.052,
+    maxNodes: 150,
+    roots: 2 + Math.floor(depth / 2),
   });
-  const segs: Seg[] = [];
-  for (let i = 1; i < nodes.length; i++) {
-    const n = nodes[i];
-    const par = nodes[n.parent];
-    segs.push({ a: par.p, b: n.p, r: n.r, tip: !hasChild.has(i) });
-  }
-  // A couple of low side roots / dead twigs for silhouette interest, seeded.
-  const twigs = 2 + Math.floor(rng() * 2);
-  for (let i = 0; i < twigs; i++) {
-    const ang = rng() * Math.PI * 2;
-    const base = new THREE.Vector3(lean.x * trunkH * 0.25, trunkH * 0.25, lean.z * trunkH * 0.25);
-    const dir = new THREE.Vector3(Math.cos(ang), 0.55 + rng() * 0.4, Math.sin(ang)).normalize();
-    const end = base.clone().addScaledVector(dir, height * (0.16 + rng() * 0.14));
-    segs.push({ a: base, b: end, r: height * 0.014, tip: true });
-  }
-  void up;
-  return segs;
 }
 
 export const BranchTree: React.FC<{
@@ -474,13 +485,21 @@ export const BranchTree: React.FC<{
   depth?: number;
   snow?: boolean;
   shadow?: boolean;
-}> = ({ position, height = 3.2, seed = 7, color = "#4A3322", depth = 4, snow = false, shadow = true }) => {
+  biome?: Biome;
+  foliage?: boolean;
+  foliageColor?: string;
+}> = ({ position, height = 3.2, seed = 7, color = "#4A3322", depth = 4, snow = false, shadow = true, biome, foliage = false, foliageColor = "#4E7C44" }) => {
   const geo = useMemo(() => new THREE.CylinderGeometry(0.72, 1, 1, 6), []);
   const mat = useMemo(() => pbr("bark", color, { roughness: 0.92, metalness: 0, bump: 0.06, repeat: [1, 2], seed: seed + 3 }), [color, seed]);
   const snowGeo = useMemo(() => new THREE.SphereGeometry(1, 7, 5), []);
   const snowMat = useMemo(() => pbr("snow", "#E6F0FF", { roughness: 0.82, metalness: 0, bump: 0.03, repeat: [1, 1] }), []);
-  const { segs, items, tips } = useMemo(() => {
-    const s = growTree(seed, height, depth);
+  const leafGeo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
+  const leafMat = useMemo(() => pbr("foliage", foliageColor, { roughness: 0.95, metalness: 0, bump: 0.05, repeat: [1, 1], seed: seed + 11, side: THREE.DoubleSide }), [foliageColor, seed]);
+  const { segs, items, tips, leaves } = useMemo(() => {
+    const shape = biome === "pine" || biome === "snow" ? "cone" : biome === "dead" ? "ellipsoid" : "sphere";
+    const s = biome
+      ? spaceColonise({ seed, height, shape, attractors: 30 + depth * 5, pipeExponent: 2.25, baseRadius: height * 0.05, maxNodes: 150 })
+      : growTree(seed, height, depth);
     const up = new THREE.Vector3(0, 1, 0);
     const list: Xf[] = s.map((sg) => {
       const dir = sg.b.clone().sub(sg.a);
@@ -489,17 +508,30 @@ export const BranchTree: React.FC<{
       const mid = sg.a.clone().add(sg.b).multiplyScalar(0.5);
       return { p: [mid.x, mid.y, mid.z], q, s: [sg.r, len, sg.r] };
     });
-    const tipList: Xf[] = s.filter((sg) => sg.tip).map((sg) => ({
+    const tipSegs = s.filter((sg) => sg.tip);
+    const tipList: Xf[] = tipSegs.map((sg) => ({
       p: [sg.b.x, sg.b.y + 0.05, sg.b.z],
       s: [sg.r * 2.2, sg.r * 1.2, sg.r * 2.2],
     }));
-    return { segs: s, items: list, tips: tipList };
-  }, [height, seed, depth]);
+    // Leaf cards strictly at terminal branch tips, varied yaw/tilt/scale.
+    const rng = mulberry32(seed * 17 + 5);
+    const leafList: Xf[] = tipSegs.map((sg) => {
+      const sz = height * (0.09 + rng() * 0.06);
+      return {
+        p: [sg.b.x, sg.b.y + 0.05, sg.b.z],
+        r: [rng() * Math.PI, rng() * Math.PI, rng() * Math.PI],
+        s: [sz * 1.5, sz, 1],
+        c: rng() > 0.5 ? foliageColor : undefined,
+      };
+    });
+    return { segs: s, items: list, tips: tipList, leaves: leafList };
+  }, [height, seed, depth, biome, foliageColor]);
   if (!segs.length) return null;
   return (
     <group position={position}>
       <Instanced geo={geo} mat={mat} items={items} shadow={shadow} />
       {snow && <Instanced geo={snowGeo} mat={snowMat} items={tips} shadow={false} />}
+      {foliage && <Instanced geo={leafGeo} mat={leafMat} items={leaves} shadow={false} vary={{ tilt: 12, scale: 0.18, tint: 0.16, seed: seed + 41 }} />}
     </group>
   );
 };
@@ -542,7 +574,7 @@ export const Drift: React.FC<{
   color?: string;
   opacity?: number;
   additive?: boolean;
-  shape?: "plane" | "sphere" | "streak" | "leaf";
+  shape?: "plane" | "sphere" | "streak" | "leaf" | "pollen" | "smoke";
 }> = ({ frame, center, area, yRange, count, seed = 3, fall = 1, sway = 0.3, size = 0.05, color = "#FFFFFF", opacity = 0.8, additive = true, shape = "plane" }) => {
   const geo = useMemo(() => new THREE.PlaneGeometry(1, 1), []);
   const mat = useMemo(() => {
@@ -588,6 +620,11 @@ export const Drift: React.FC<{
         o.rotation.set(0, ph, 0.28 + ph * 0.18);
         const s = base * 1.8 * depth;
         o.scale.set(s, s * 6.5, 1);
+      } else if (shape === "smoke") {
+        // slow rising vent / chimney wisp, soft and wide
+        o.rotation.set(0, ph, ph * 0.4);
+        const s = base * 2.6 * depth * (0.75 + 0.5 * Math.sin(ph + t * 0.6));
+        o.scale.set(s, s * 1.5, 1);
       } else if (shape === "leaf") {
         // tumbling leaf: fluttering quad with per-instance tilt
         o.rotation.set(ph * 2.1 + t * 0.7, ph * 3.3 + t * 0.9 * (i % 2 ? 1 : -1), ph + t * 1.3 * (i % 2 ? 1 : -1));

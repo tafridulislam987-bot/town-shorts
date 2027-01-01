@@ -14,14 +14,16 @@ import {
   wrapEffect,
 } from "@react-three/postprocessing";
 import { BlendFunction, Effect, ToneMappingMode } from "postprocessing";
-import { MOODS, type Mood } from "./atmosphere";
+import { getMood, type Mood } from "./lookConfig";
+import { useQuality } from "./useQuality";
 import { getShotAtFrame as getShot } from "./shots";
 import { STYLE } from "../styleConfig";
 
 // ---------------------------------------------------------------------------
-// Unified mood grade (lift / gamma / gain + saturation + contrast) followed by
-// ACES filmic tone mapping, tight bloom, faint grain, edge chromatic
-// aberration, gentle vignette and close-up-only depth of field.
+// One finishing stack, in the required order:
+//   AO (lighting) -> ACES Tonemap -> Mood Colour Grade -> Bloom ->
+//   Subtle DoF (close-ups) -> Vignette -> Chromatic Aberration + Film Grain.
+// The renderer uses NoToneMapping so ACES runs exactly once, before grading.
 // ---------------------------------------------------------------------------
 
 const gradeFragment = `
@@ -34,15 +36,11 @@ uniform float uExposure;
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec3 c = max(inputColor.rgb, vec3(0.0)) * uExposure;
-  // gain
-  c *= uGain;
-  // lift, weighted to shadows so highlights stay clean
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   float shadowW = 1.0 - smoothstep(0.0, 0.42, l);
+  c *= uGain;
   c += uLift * shadowW;
-  // gamma
   c = pow(max(c, vec3(0.0)), uGamma);
-  // saturation + contrast
   float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l2), c, uSaturation);
   c = (c - 0.5) * uContrast + 0.5;
@@ -89,13 +87,15 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const PostFX: React.FC = () => {
   const frame = useCurrentFrame();
+  const quality = useQuality();
   const shot = getShot(frame);
-  const mood = MOODS[shot.scene];
-  const exposure = STYLE.cinematic.exposure;
+  const mood = getMood(shot.scene);
+  const exposure = STYLE.cinematic.gradeExposure;
   const camera = useThree((s) => s.camera);
 
-  // Close-ups get a shallow depth of field focused on the subject.
-  const closeUp = shot.framing === "CU";
+  // Close-ups get a shallow depth of field focused on the subject. Wide framing
+  // stays sharp; draft disables DoF for speed.
+  const closeUp = shot.framing === "CU" && quality.dof;
   let focusDist = 2.5;
   if (closeUp) {
     const span = Math.max(1, shot.endFrame - shot.startFrame);
@@ -112,21 +112,35 @@ export const PostFX: React.FC = () => {
 
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO halfRes quality="performance" aoRadius={0.8} distanceFalloff={1.0} intensity={1.5} aoSamples={8} denoiseSamples={4} denoiseRadius={8} color="#060A14" />
+      {quality.ao.enabled && (
+        <N8AO
+          halfRes={quality.ao.halfRes}
+          quality={quality.ao.quality}
+          aoRadius={0.62}
+          distanceFalloff={1.0}
+          intensity={quality.ao.intensity}
+          aoSamples={quality.ao.aoSamples}
+          denoiseSamples={4}
+          denoiseRadius={8}
+          color="#060A14"
+        />
+      )}
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <GradeLive mood={mood} exposure={exposure} />
       <Bloom
         mipmapBlur
-        resolutionScale={0.5}
+        resolutionScale={quality.bloomResolutionScale}
         luminanceThreshold={mood.bloomThreshold}
         luminanceSmoothing={0.25}
         intensity={mood.bloomIntensity}
         radius={mood.bloomRadius}
       />
-      <GradeLive mood={mood} exposure={exposure} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      {closeUp && <DepthOfField focusDistance={focusDist} focusRange={Math.max(1.4, focusDist * 0.9)} bokehScale={1.6} resolutionScale={0.5} />}
-      <ChromaticAberration offset={new THREE.Vector2(0.00055, 0.0004)} radialModulation modulationOffset={0.55} />
+      {closeUp && <DepthOfField focusDistance={focusDist} focusRange={Math.max(1.4, focusDist * 0.9)} bokehScale={1.5} resolutionScale={0.5} />}
       <Vignette eskil={false} offset={0.26} darkness={mood.vignette} />
-      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={mood.grain} />
+      {quality.chromaticAberration && (
+        <ChromaticAberration offset={new THREE.Vector2(mood.chromaticAberration, mood.chromaticAberration * 0.72)} radialModulation modulationOffset={0.55} />
+      )}
+      {quality.grain && <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={mood.grain} />}
     </EffectComposer>
   );
 };

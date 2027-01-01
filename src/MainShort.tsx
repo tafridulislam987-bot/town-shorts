@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "three";
@@ -16,6 +16,8 @@ import { StorySets } from "./scene/StorySets";
 import { toVec3 } from "./scene/utils";
 import { getLightingForScene, type LightCfg } from "./scene/sets";
 import { getShotAtFrame as getShot, getShotProgress } from "./scene/shots";
+import { getMood } from "./scene/lookConfig";
+import { useQuality } from "./scene/useQuality";
 
 const cameraLerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -102,9 +104,33 @@ const EnvIBL: React.FC<{ set: LightCfg }> = ({ set }) => {
 
 const Lighting: React.FC = () => {
   const frame = useCurrentFrame();
+  const quality = useQuality();
   const shot = getShot(frame);
   const set = getLightingForScene(shot.scene, frame);
+  const mood = getMood(shot.scene);
   const shadows = STYLE.lighting.key.shadows;
+  const target = useMemo(() => new THREE.Object3D(), []);
+  const span = Math.max(1, shot.endFrame - shot.startFrame);
+  const p = Math.min(1, Math.max(0, (frame - shot.startFrame) / span));
+  const mid = (a: readonly number[], b: readonly number[]) => [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p, a[2] + (b[2] - a[2]) * p];
+  const centre = mid(shot.lookFrom, shot.lookTo);
+  const cam = mid(shot.from, shot.to);
+  const centre3: [number, number, number] = [
+    (centre[0] + cam[0] * 0.35) / 1.35,
+    (centre[1] + cam[1] * 0.35) / 1.35,
+    (centre[2] + cam[2] * 0.35) / 1.35,
+  ];
+  // Tight shadow frustum fitted to the active shot so the shadow map spends its
+  // resolution on the subject instead of the whole town.
+  const radius = shot.framing === "CU" ? 2.4 : shot.framing === "DETAIL" ? 3.0 : shot.framing === "MS" ? 4.8 : shot.framing === "WS" ? 8.0 : 34;
+  target.position.set(centre3[0], centre3[1], centre3[2]);
+  const keyDir = new THREE.Vector3(set.key.position[0], set.key.position[1], set.key.position[2]).normalize();
+  const keyDist = Math.max(18, radius * 2.6);
+  const keyPos: [number, number, number] = [centre3[0] + keyDir.x * keyDist, centre3[1] + keyDir.y * keyDist, centre3[2] + keyDir.z * keyDist];
+  // Push the directional fill gently toward the mood key-to-fill ratio without
+  // starving faces; ambient + hemisphere complete the fill.
+  const fillScale = Math.min(1, Math.max(0.78, set.key.intensity / (mood.keyFillRatio * 0.72) / Math.max(0.15, set.fill.intensity)));
+  const mapSize = quality.shadowMapSize;
 
   return (
     <>
@@ -112,29 +138,31 @@ const Lighting: React.FC = () => {
       <fog attach="fog" args={[set.fog[0], set.fog[1], set.fog[2]]} />
       <EnvIBL set={set} />
 
+      <primitive object={target} />
       <ambientLight intensity={set.ambient.intensity} color={set.ambient.color} />
       <hemisphereLight color={set.hemisphere.sky} groundColor={set.hemisphere.ground} intensity={set.hemisphere.intensity} />
 
       <directionalLight
-        position={toVec3(set.key.position)}
+        position={toVec3(keyPos)}
+        target={target}
         color={set.key.color}
         intensity={set.key.intensity}
         castShadow
-        shadow-mapSize-width={shadows.mapSize}
-        shadow-mapSize-height={shadows.mapSize}
-        shadow-camera-left={shadows.left}
-        shadow-camera-right={shadows.right}
-        shadow-camera-top={shadows.top}
-        shadow-camera-bottom={shadows.bottom}
-        shadow-camera-near={shadows.near}
-        shadow-camera-far={shadows.far}
+        shadow-mapSize-width={mapSize}
+        shadow-mapSize-height={mapSize}
+        shadow-camera-left={-radius}
+        shadow-camera-right={radius}
+        shadow-camera-top={radius}
+        shadow-camera-bottom={-radius}
+        shadow-camera-near={1}
+        shadow-camera-far={Math.max(60, radius * 4 + 34)}
         shadow-bias={shadows.bias}
         shadow-normalBias={shadows.normalBias}
-        shadow-radius={shadows.radius}
+        shadow-radius={quality.shadowRadius}
       />
 
       <directionalLight position={toVec3(set.rim.position)} color={set.rim.color} intensity={set.rim.intensity} />
-      <directionalLight position={toVec3(set.fill.position)} color={set.fill.color} intensity={set.fill.intensity} />
+      <directionalLight position={toVec3(set.fill.position)} color={set.fill.color} intensity={set.fill.intensity * fillScale} />
 
       {set.overhead && (
         <pointLight

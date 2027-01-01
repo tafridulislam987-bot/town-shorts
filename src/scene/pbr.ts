@@ -57,6 +57,7 @@ type Channels = {
   albedo: HTMLCanvasElement;
   rough: HTMLCanvasElement;
   bump: HTMLCanvasElement;
+  metal: HTMLCanvasElement;
 };
 
 const genChannels = (kind: PBRKind, seed: number): Channels => {
@@ -69,12 +70,15 @@ const genChannels = (kind: PBRKind, seed: number): Channels => {
   const albedo = mk();
   const rough = mk();
   const bump = mk();
+  const metal = mk();
   const actx = albedo.getContext("2d")!;
   const rctx = rough.getContext("2d")!;
   const bctx = bump.getContext("2d")!;
+  const mctx = metal.getContext("2d")!;
   const aImg = actx.createImageData(SIZE, SIZE);
   const rImg = rctx.createImageData(SIZE, SIZE);
   const bImg = bctx.createImageData(SIZE, SIZE);
+  const mImg = mctx.createImageData(SIZE, SIZE);
 
   const n1 = makeNoise(seed * 3 + 1, 4);
   const n2 = makeNoise(seed * 3 + 2, 8);
@@ -263,11 +267,12 @@ const genChannels = (kind: PBRKind, seed: number): Channels => {
     for (let x = 0; x < SIZE; x++) {
       const s = sample(x / SIZE, y / SIZE);
       const i = (y * SIZE + x) * 4;
-      const warm = 0.01 * (rng() - 0.5);
+      // Subtle multi-scale hue + brightness breakup (warm/cool cast around neutral).
+      const warm = 0.028 * (rng() - 0.5);
       const lv = Math.round(s.light * 255);
       aImg.data[i] = Math.min(255, Math.max(0, lv + warm * 255));
-      aImg.data[i + 1] = Math.min(255, Math.max(0, lv));
-      aImg.data[i + 2] = Math.min(255, Math.max(0, lv - warm * 180));
+      aImg.data[i + 1] = Math.min(255, Math.max(0, lv + warm * 42));
+      aImg.data[i + 2] = Math.min(255, Math.max(0, lv - warm * 210));
       aImg.data[i + 3] = 255;
       const rv = Math.round(s.r * 255);
       rImg.data[i] = rv;
@@ -279,15 +284,25 @@ const genChannels = (kind: PBRKind, seed: number): Channels => {
       bImg.data[i + 1] = hv;
       bImg.data[i + 2] = hv;
       bImg.data[i + 3] = 255;
+      // Metalness mask: only metal kinds are bare metal; worn paint chips expose a metallic underlayer.
+      let mv = 0;
+      if (kind === "metal") mv = 0.86 + 0.14 * s.light;
+      else if (kind === "paint") mv = s.light < 0.75 ? 0.8 : 0;
+      const mvv = Math.round(Math.min(1, Math.max(0, mv)) * 255);
+      mImg.data[i] = mvv;
+      mImg.data[i + 1] = mvv;
+      mImg.data[i + 2] = mvv;
+      mImg.data[i + 3] = 255;
     }
   }
   actx.putImageData(aImg, 0, 0);
   rctx.putImageData(rImg, 0, 0);
   bctx.putImageData(bImg, 0, 0);
-  return { albedo, rough, bump };
+  mctx.putImageData(mImg, 0, 0);
+  return { albedo, rough, bump, metal };
 };
 
-type TexSet = { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
+type TexSet = { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture; metalnessMap: THREE.CanvasTexture };
 const texCache = new Map<string, TexSet>();
 
 const getMaps = (kind: PBRKind, seed: number, repeat: [number, number]): TexSet => {
@@ -309,6 +324,7 @@ const getMaps = (kind: PBRKind, seed: number, repeat: [number, number]): TexSet 
     map: mk(ch.albedo, true, repeat),
     roughnessMap: mk(ch.rough, false, repeat),
     bumpMap: mk(ch.bump, false, repeat),
+    metalnessMap: mk(ch.metal, false, repeat),
   };
   texCache.set(key, set);
   return set;
@@ -339,12 +355,15 @@ export function pbr(kind: PBRKind, color: string, opts: PBROpts = {}): THREE.Mes
   const hit = matCache.get(key);
   if (hit) return hit;
   const maps = getMaps(kind, seed, repeat);
+  // Binary metalness: bare metal stays 0.85-1.0, dielectrics stay near 0.
+  const metalness = kind === "metal" ? Math.max(0.85, opts.metalness ?? 0.9) : opts.metalness ?? 0.02;
   const mat = new THREE.MeshStandardMaterial({
     color,
     map: maps.map,
     roughnessMap: maps.roughnessMap,
+    metalnessMap: maps.metalnessMap,
     roughness: opts.roughness ?? 0.85,
-    metalness: opts.metalness ?? 0.04,
+    metalness,
     bumpMap: maps.bumpMap,
     bumpScale: opts.bump ?? 0.035,
     emissive: opts.emissive ?? "#000000",
@@ -356,6 +375,27 @@ export function pbr(kind: PBRKind, color: string, opts: PBROpts = {}): THREE.Mes
     fog: opts.fog ?? true,
   });
   mat.name = `pbr:${kind}:${color}`;
+  // Base-to-top grime gradient + crevice darkening without extra passes: local
+  // geometry Y drives a darker, rougher band near ground contact.
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vPbrY;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPbrY = position.y;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying float vPbrY;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        "#include <map_fragment>\n  float pbrGrime = smoothstep(0.22, -0.52, vPbrY);\n  diffuseColor.rgb *= mix(1.0, 0.76, pbrGrime);\n  float pbrLuma = dot(sampledDiffuseColor.rgb, vec3(0.3333));\n  diffuseColor.rgb *= mix(0.88, 1.0, smoothstep(0.15, 0.72, pbrLuma));",
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\n  roughnessFactor = min(1.0, roughnessFactor + pbrGrime * 0.14);",
+      );
+  };
+  mat.customProgramCacheKey = () => `pbr-grime-v1:${kind}`;
   matCache.set(key, mat);
   return mat;
 }
@@ -367,10 +407,11 @@ export function pbrProps(kind: PBRKind, color: string, opts: PBROpts = {}) {
     color,
     map: m.map,
     roughnessMap: m.roughnessMap,
+    metalnessMap: m.metalnessMap,
     bumpMap: m.bumpMap,
     bumpScale: opts.bump ?? 0.035,
     roughness: opts.roughness ?? 0.85,
-    metalness: opts.metalness ?? 0.04,
+    metalness: m.metalness,
     side: opts.side ?? THREE.FrontSide,
   };
 }
