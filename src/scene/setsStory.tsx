@@ -6,7 +6,9 @@ import type { SceneProps } from "./setsHouse";
 import { Baseboard, DoorFrame, DressedCharacter, FramedArt, JETT_DEF, MOM_DEF, SwitchPlate, VANCE_DEF } from "./actors";
 import { BootPrint, ContactShadow, Drift, Glow, Instanced, LightShaft, Pine, WindowPane, makeGrassClumpGeometry, type V3, type Xf } from "./world";
 import { pbr, pbrProps } from "./pbr";
-import { CloudSky, HorizonRings, MOODS } from "./atmosphere";
+import { CloudSky, GroundMist, HorizonRings, MOODS } from "./atmosphere";
+import { RoomTrim } from "./architecture";
+import { usePhotoScanObject } from "./scans";
 import { mulberry32 } from "./utils";
 import {
   makeCarpetTexture,
@@ -36,6 +38,7 @@ export const VanceRoom: React.FC<SceneProps> = ({ frame, shot }) => {
   return (
     <group>
       <color attach="background" args={["#101A30"]} />
+      <RoomTrim width={5.2} length={5.8} center={[0, 0.5]} height={CEIL} seed={23} shelf={{ wall: "left", at: 1.5, y: 1.5, width: 1.05 }} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.5]} receiveShadow>
         <planeGeometry args={[5.2, 5.8]} />
         <meshStandardMaterial map={floorTex} roughness={0.55} />
@@ -214,6 +217,7 @@ export const VanceYardBroom: React.FC<SceneProps> = ({ frame }) => {
       <Glow position={[10, 12, -22]} size={[16, 16]} rgb="255,236,190" opacity={0.45} />
       {/* layered clouds + pale blue ridge rings for deep parallax distance */}
       <CloudSky mood={yardMood} frame={frame} horizon={-3} />
+      <GroundMist mood={yardMood} y={0.03} area={72} opacity={0.72} seed={41} />
       <HorizonRings mood={yardMood} y={-0.2} seed={13} radii={[[30, 42, 1.6, 4.5, yardMood.ridgeColor], [44, 56, 2.6, 7, yardMood.ridgeColor], [58, 70, 3.8, 9, yardMood.ridgeFar]]} />
       {/* splatted grass yard with bump detail */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow material={new THREE.MeshStandardMaterial({ map: grassTex, roughnessMap: grassBump.roughnessMap, bumpMap: grassBump.bumpMap, bumpScale: 0.06, roughness: 0.95 })}>
@@ -348,6 +352,7 @@ export const VanceWindowSnow: React.FC<SceneProps> = ({ frame }) => {
       <Glow position={[2.9, 4.9, -14]} size={[8, 8]} rgb="170,196,255" opacity={0.4} />
       {/* night cloud shells + distant snow ridges seen through the window */}
       <CloudSky mood={snowMood} frame={frame} horizon={-18} scale={0.3} />
+      <GroundMist mood={snowMood} y={-0.02} area={38} opacity={0.7} seed={47} />
       <HorizonRings mood={snowMood} y={-0.4} seed={17} radii={[[26, 33, 1.2, 2.4, snowMood.ridgeColor], [32, 40, 2.0, 3.8, snowMood.ridgeFar]]} />
       {/* snowy yard + fence + branching snow-covered trees */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, -9.5]} receiveShadow material={matSnow}>
@@ -947,6 +952,8 @@ export const MomRoom: React.FC<SceneProps> = () => {
 export const Doorknob: React.FC<SceneProps> = ({ frame, progress }) => {
   const wallTex = useMemo(() => makePlasterTexture("#1C2742", "#2C3A5E"), []);
   const woodTex = useMemo(() => makeWoodPlankTexture("#4E3018", "#2C1A10", "#6E4A2A"), []);
+  // Optional photogrammetry mesh (disabled unless REMOTION_ENABLE_SCANS=true).
+  const doorScanMesh = usePhotoScanObject("scans/door_panel.glb", { size: 2.05, triangleBudget: 50000 }, false);
   // Scanned weathered-walnut surface map, reused as the surface layer of the hero door prop.
   const doorScan = useMemo(() => {
     const t = new THREE.TextureLoader().load(staticFile("textures/door_scan.jpg"));
@@ -1000,6 +1007,7 @@ export const Doorknob: React.FC<SceneProps> = ({ frame, progress }) => {
           <meshStandardMaterial {...pbrProps("wood", "#4A2E1C", { roughness: 0.66, metalness: 0.02, bump: 0.06, repeat: [2, 2], seed: 31 })} map={doorScan} />
         </mesh>
       ))}
+      {doorScanMesh && <primitive object={doorScanMesh} position={[0.35, 0.01, -1.22]} />}
       {[0.3, 1.05, 1.8].map((y) => (
         <mesh key={y} position={[-0.04, y, -1.18]} castShadow>
           <boxGeometry args={[0.05, 0.14, 0.04]} />
@@ -1131,6 +1139,7 @@ export const PorchMorning: React.FC<SceneProps> = ({ frame, shot }) => {
       </mesh>
       {/* layered warm clouds + pale blue ridge rings for deep parallax distance */}
       <CloudSky mood={porchMood} frame={frame} horizon={-3} />
+      <GroundMist mood={porchMood} y={-0.01} area={86} opacity={0.8} seed={53} />
       <HorizonRings mood={porchMood} y={-0.2} seed={19} radii={[[28, 40, 3, 8, porchMood.ridgeColor], [40, 54, 6, 14, porchMood.ridgeFar], [56, 74, 10, 22, porchMood.ridgeFar]]} />
       <Glow position={[14, 16, -34]} size={[22, 22]} rgb="255,236,190" opacity={0.45} />
       <mesh position={[14, 16, -36]}>

@@ -19,8 +19,12 @@ on:
         description: "Stitch a previous run's artifacts instead of re-rendering (set run_id too)"
         required: false
         default: "false"
+      quality:
+        description: "Look quality preset: draft, standard or high"
+        required: false
+        default: "standard"
       preview_stills:
-        description: "Render 8 preview still frames into a contact sheet instead of the full video"
+        description: "Render 16 preview still frames (one per set) into a contact sheet instead of the full video"
         required: false
         default: "false"
   push:
@@ -37,6 +41,7 @@ on:
 env:
   COMPOSITION: ${{ github.event.inputs.composition || 'MainShort' }}
   SCALE: ${{ github.event.inputs.scale || '1' }}
+  QUALITY: ${{ github.event.inputs.quality || 'standard' }}
 
 jobs:
   prepare:
@@ -248,6 +253,7 @@ jobs:
             --concurrency=2 \
             --scale="$SCALE" \
             --codec=h264 \
+            --props="{\"quality\":\"$QUALITY\"}" \
             --frames="${{ matrix.chunk.frames }}"
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default=nw=1 "out/chunk_${{ matrix.chunk.index }}.mp4"
 
@@ -483,7 +489,7 @@ jobs:
           mkdir -p out/stills
           i=0
           for f in $(cat out/still_frames.txt); do
-            npx remotion still "$COMPOSITION" "out/stills/still_${i}.png" --frame="$f"
+            npx remotion still "$COMPOSITION" "out/stills/still_${i}.png" --frame="$f" --scale=0.4 --props="{\"quality\":\"$QUALITY\"}"
             i=$((i+1))
           done
           ls -lh out/stills

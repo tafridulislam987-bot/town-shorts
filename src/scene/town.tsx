@@ -1,10 +1,15 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
 import { getShotProgress } from "./shots";
 import { mulberry32 } from "./utils";
 import { BootPrint, Drift, Glow, Instanced, LightShaft, WindowPane, growTree, makeGrassClumpGeometry, type V3, type Xf } from "./world";
 import { pbr } from "./pbr";
-import { CloudSky, HorizonRings, MOODS } from "./atmosphere";
+import { CloudSky, GroundMist, HorizonRings, MOODS } from "./atmosphere";
+import { buildCatenaryGeometry, generateFacade, jitteredGrid, poissonScatter } from "./geometry";
+import { getTreeVariants } from "./spaceColonize";
+import { getTerrainMode } from "./lookConfig";
+import { useQuality } from "./useQuality";
 import {
   makeConcreteTexture,
   makeSkyTexture,
@@ -13,8 +18,6 @@ import {
 
 const HOUSE_COLORS = ["#3B4A6E", "#4C3E62", "#3E5248", "#5C4A3E", "#2F3F60", "#4A4256"];
 const ROOF_COLORS = ["#3A2E3E", "#2E3448", "#4A3830", "#333A44"];
-const WARM = "#FFC776";
-const DIM = "#19233C";
 
 type Lot = {
   x: number;
@@ -96,6 +99,11 @@ function buildTown(): {
 
 const TOWN = buildTown();
 
+// Pre-generated space-colonisation tree variants (4 each). Scattered via
+// instancing, so 100+ trees never pay per-instance generation cost.
+const LEAF_VARIANTS = getTreeVariants("temperate", 4, 420, 3.8);
+const LEAF_PALETTE = ["#3E6A54", "#4A7C5E", "#35604C", "#568A68", "#4E6E44"];
+
 // Streetlamps that the swoop passes over; these get soft ground glow pools.
 const HERO_LAMPS: Array<[number, number]> = [[1.5, 2.3], [-7.5, 2.3], [-2.2, 6.9], [6.8, 6.9], [10.5, 2.3], [-11.2, 6.9]];
 
@@ -114,6 +122,7 @@ function heightAt(x: number, z: number): number {
   return ramp * (2.5 + ridge * 7.5 + valley * 3.0 + Math.sin(r * 0.12) * 0.9) - 0.08;
 }
 
+
 function terrainColorAt(x: number, z: number, h: number, out: THREE.Color, t: number): THREE.Color {
   const _ = t;
   void _;
@@ -123,7 +132,7 @@ function terrainColorAt(x: number, z: number, h: number, out: THREE.Color, t: nu
 
 // Annular grid between two square boxes (half-size a -> b) so rings share the
 // inner grid's edge vertices at the seam.
-function buildRingGeometry(a: number, b: number, n: number): THREE.BufferGeometry {
+function buildRingGeometry(a: number, b: number, n: number, ox = 0, oz = 0): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
@@ -141,9 +150,9 @@ function buildRingGeometry(a: number, b: number, n: number): THREE.BufferGeometr
       // Only clamp points where the coordinate lies on a side that touches the inner square.
       const x = Math.abs(rawX) <= a && Math.abs(rawZ) <= a ? clampToEdge(rawX) : rawX;
       const z = Math.abs(rawX) <= a && Math.abs(rawZ) <= a ? clampToEdge(rawZ) : rawZ;
-      const h = heightAt(x, z);
+      const h = heightAt(x + ox, z + oz);
       pos.push(x, h, z);
-      terrainColorAt(x, z, h, tmp, 0);
+      terrainColorAt(x + ox, z + oz, h, tmp, 0);
       col.push(tmp.r, tmp.g, tmp.b);
     }
   }
@@ -167,7 +176,7 @@ function buildRingGeometry(a: number, b: number, n: number): THREE.BufferGeometr
   return geo;
 }
 
-function buildTerrain(): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry; far: THREE.BufferGeometry } {
+function buildTerrain(ox = 0, oz = 0): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry; far: THREE.BufferGeometry } {
   const size = 100;
   const seg = 40;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
@@ -178,9 +187,9 @@ function buildTerrain(): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const h = heightAt(x, z);
+    const h = heightAt(x + ox, z + oz);
     pos.setY(i, h);
-    terrainColorAt(x, z, h, tmp, 0);
+    terrainColorAt(x + ox, z + oz, h, tmp, 0);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
@@ -188,7 +197,7 @@ function buildTerrain(): { near: THREE.BufferGeometry; mid: THREE.BufferGeometry
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   // Ring seams must sample the same edge; near grid spans [-50, 50], so ring A = 50.
-  return { near: geo, mid: buildRingGeometry(50, 130, 28), far: buildRingGeometry(130, 280, 18) };
+  return { near: geo, mid: buildRingGeometry(50, 130, 28, ox, oz), far: buildRingGeometry(130, 280, 18, ox, oz) };
 }
 
 // Cobblestone street texture (rounded stones + wet joints).
@@ -223,8 +232,15 @@ function buildCobbleTexture(): THREE.CanvasTexture {
 
 export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
   const progress = getShotProgress(frame);
-
-  const terrainGeos = useMemo(() => buildTerrain(), []);
+  const quality = useQuality();
+  const terrainMode = getTerrainMode("town_swoop", quality);
+  const camera = useThree((s) => s.camera);
+  // Clipmap rings stay centred on a grid-snapped camera cell; 2x cell doubling
+  // per ring keeps density near the camera and seams watertight.
+  const snap = 12.5;
+  const ox = terrainMode === "clipmap" ? Math.round(camera.position.x / snap) * snap : 0;
+  const oz = terrainMode === "clipmap" ? Math.round(camera.position.z / snap) * snap : 0;
+  const terrainGeos = useMemo(() => buildTerrain(ox, oz), [ox, oz]);
   const terrainMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -260,6 +276,9 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       rock: new THREE.DodecahedronGeometry(1, 0),
       tuft: makeGrassClumpGeometry(7, 0.34, 0.22),
       leafCard: new THREE.PlaneGeometry(1, 1),
+      manhole: new THREE.CylinderGeometry(0.42, 0.42, 0.028, 16),
+      bollard: new THREE.CylinderGeometry(0.065, 0.085, 0.86, 8),
+      seam: new THREE.BoxGeometry(1, 1, 1),
     }),
     [],
   );
@@ -301,18 +320,52 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
     const fencePosts: Xf[] = [];
     const trunks: Xf[] = [];
     const leaves: Xf[] = [];
+    const leafCards: Xf[] = [];
     const pineTiers: Xf[] = [];
+    const bays: Xf[] = [];
+    const plinths: Xf[] = [];
+    const cornices: Xf[] = [];
+    const doorCasings: Xf[] = [];
+    const sills: Xf[] = [];
+    const recesses: Xf[] = [];
+    const pipes: Xf[] = [];
+    const vents: Xf[] = [];
+    const poleArms: Xf[] = [];
+    const utilityPoles: Xf[] = [];
+    const manholes: Xf[] = [];
+    const bollards: Xf[] = [];
+    const seams: Xf[] = [];
 
-    const leafPalette = ["#3E6A54", "#4A7C5E", "#35604C", "#568A68"];
+    const leafPalette = LEAF_PALETTE;
+    // Trees use one of four pre-generated space-colonisation variants. Leaf
+    // cards attach strictly at terminal branch tips.
     const addLeafTree = (x: number, z: number, h: number, seed: number) => {
-      trunks.push({ p: [x, h * 0.28, z], s: [0.14, h * 0.56, 0.14] });
       const r2 = mulberry32(seed);
-      for (let k = 0; k < 5; k++) {
-        const cr = h * (0.19 + r2() * 0.1);
-        leaves.push({
-          p: [x + (r2() - 0.5) * h * 0.36, h * 0.68 + (r2() - 0.35) * h * 0.2, z + (r2() - 0.5) * h * 0.36],
-          s: [cr * (0.9 + r2() * 0.3), cr * (0.8 + r2() * 0.3), cr * (0.9 + r2() * 0.3)],
-          c: leafPalette[k % leafPalette.length],
+      const variant = LEAF_VARIANTS[Math.abs(seed) % LEAF_VARIANTS.length];
+      const k = h / variant.height;
+      const yaw = r2() * Math.PI * 2;
+      const ca = Math.cos(yaw);
+      const sa = Math.sin(yaw);
+      const up = new THREE.Vector3(0, 1, 0);
+      const xf = (v: THREE.Vector3): THREE.Vector3 => new THREE.Vector3((v.x * ca - v.z * sa) * k + x, v.y * k, (v.x * sa + v.z * ca) * k + z);
+      for (const sg of variant.segs) {
+        const a = xf(sg.a);
+        const b = xf(sg.b);
+        const dir = b.clone().sub(a);
+        const len = dir.length();
+        if (len < 0.01) continue;
+        const q = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize());
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        trunks.push({ p: [mid.x, mid.y, mid.z], q, s: [sg.r * k, len, sg.r * k] });
+      }
+      for (const tip of variant.tips) {
+        const p = xf(tip);
+        const sz = h * (0.1 + r2() * 0.07);
+        leafCards.push({
+          p: [p.x, p.y + 0.05, p.z],
+          r: [r2() * Math.PI, r2() * Math.PI, r2() * Math.PI],
+          s: [sz * 1.55, sz, 1],
+          c: leafPalette[Math.floor(r2() * leafPalette.length)],
         });
       }
     };
@@ -329,42 +382,27 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
 
     const addHouse = (lot: Lot) => {
       const roofH = 1.5 + (lot.w % 1) * 1.4;
-      bodies.push({ p: [lot.x, lot.h / 2, lot.z], s: [lot.w, lot.h, lot.d], c: lot.color, r: [0, lot.rot, 0] });
+      // Layered facade grammar: plinth -> bays -> recessed windows/sills/mullions
+      // -> cornice/eaves -> pipes/vents; seeded micro-imperfection per piece.
+      const fp = generateFacade({ ...lot, color: lot.color, seed: 900 + Math.floor(Math.abs(lot.x) * 3 + Math.abs(lot.z) * 5) });
+      bodies.push(...(fp.bodies as Xf[]));
       roofs.push({ p: [lot.x, lot.h + roofH / 2 - 0.03, lot.z], s: [lot.w * 0.8, roofH, lot.d * 0.8], c: lot.roof, r: [0, Math.PI / 4, 0] });
-      // pitched-roof overhang / eave trim
-      trims.push({ p: [lot.x, lot.h + 0.05, lot.z], s: [lot.w * 1.1, 0.13, lot.d * 1.1] });
-      chimneys.push({ p: [lot.x + lot.w * 0.26, lot.h + roofH * 0.8, lot.z - lot.d * 0.14], s: [0.5, roofH * 0.95, 0.5], c: "#3A3242" });
+      trims.push(...(fp.trims as Xf[]));
+      chimneys.push(...(fp.chimneys as Xf[]));
+      doors.push(...(fp.doors as Xf[]));
+      panes.push(...(fp.panes as Xf[]));
+      frames.push(...(fp.frames as Xf[]));
+      posts.push(...(fp.posts as Xf[]));
+      bays.push(...(fp.bays as Xf[]));
+      plinths.push(...(fp.plinths as Xf[]));
+      cornices.push(...(fp.cornices as Xf[]));
+      doorCasings.push(...(fp.doorCasings as Xf[]));
+      sills.push(...(fp.sills as Xf[]));
+      recesses.push(...(fp.recesses as Xf[]));
+      pipes.push(...(fp.pipes as Xf[]));
+      vents.push(...(fp.vents as Xf[]));
       const fz = lot.z + (lot.rot === 0 ? lot.d / 2 : -lot.d / 2);
       const nz = lot.rot === 0 ? 1 : -1;
-      // door casing + leaf
-      trims.push({ p: [lot.x - lot.w * 0.18, 1.03, fz + nz * 0.015], s: [1.04, 2.06, 0.06] });
-      doors.push({ p: [lot.x - lot.w * 0.18, 1.0, fz + nz * 0.05], s: [0.86, 1.92, 0.08], c: lot.door });
-      // porch posts + small porch roof overhang
-      posts.push({ p: [lot.x - lot.w * 0.34, 0.78, fz + nz * 0.92], s: [0.13, 1.56, 0.13] });
-      posts.push({ p: [lot.x + lot.w * 0.05, 0.78, fz + nz * 0.92], s: [0.13, 1.56, 0.13] });
-      trims.push({ p: [lot.x - lot.w * 0.15, 1.62, fz + nz * 0.58], s: [lot.w * 0.52, 0.12, 1.12] });
-      // windows: warm lit panes with cream frames and cross mullions
-      const litRow = [1.55, 0.95];
-      const cols = [-0.3, 0.22, 0.36];
-      for (let r = 0; r < 2; r++) {
-        for (let c = 0; c < 3; c++) {
-          if (c === 0 && r === 0) continue;
-          const cx = lot.x + lot.w * (cols[c] - 0.02);
-          const on = ((c * 7 + r * 3 + Math.floor(lot.lit * 100)) % 10) < 7;
-          panes.push({
-            p: [cx, litRow[r], fz + nz * 0.04],
-            r: [0, nz === 1 ? 0 : Math.PI, 0],
-            s: [1, 1, 1],
-            c: on ? WARM : DIM,
-          });
-          frames.push({ p: [cx, litRow[r] + 0.48, fz + nz * 0.075], s: [0.78, 0.06, 0.05] });
-          frames.push({ p: [cx, litRow[r] - 0.48, fz + nz * 0.075], s: [0.78, 0.06, 0.05] });
-          frames.push({ p: [cx - 0.36, litRow[r], fz + nz * 0.075], s: [0.06, 0.96, 0.05] });
-          frames.push({ p: [cx + 0.36, litRow[r], fz + nz * 0.075], s: [0.06, 0.96, 0.05] });
-          frames.push({ p: [cx, litRow[r], fz + nz * 0.08], s: [0.035, 0.9, 0.045] });
-          frames.push({ p: [cx, litRow[r], fz + nz * 0.08], s: [0.62, 0.035, 0.045] });
-        }
-      }
       // picket fence with rails and posts along the yard line
       if (Math.abs(lot.x) < 40) {
         const fenceZ = fz + nz * 3.1;
@@ -435,9 +473,11 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       globes.push({ p: [p[0], 3.42, p[2]], s: 1 });
     });
 
-    // ---- Richness pass: seeded scatter of grass tufts, stones, stray bricks,
-    // fallen debris and space-colonised bare trees (4 generated variants).
+    // ---- Richness pass: jittered-grid / Poisson scatter weighted by masks
+    // (keep tufts off streets, hero lot and walkway; cluster debris along
+    // kerbs and house fronts). 5-10x more small props stay in the same batches.
     const rng = mulberry32(77123);
+    const density = quality.instancingDensity;
     const tufts: Xf[] = [];
     const rocks: Xf[] = [];
     const bricks: Xf[] = [];
@@ -446,10 +486,18 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
     const tuftPalette = ["#4A7444", "#3E643C", "#587E48", "#33573A", "#62884A"];
     const inStreet = (x: number, z: number) => (z > 1.95 && z < 7.25) || (x > -25.8 && x < -19.2 && z < 6.2);
     const inLot = (x: number, z: number) => Math.abs(x) < 3.5 && z > -7.8 && z < 1.4;
-    for (let i = 0; i < 760; i++) {
-      const x = (rng() - 0.5) * 92;
-      const z = (rng() - 0.5) * 62 + 2;
-      if (inStreet(x, z) || inLot(x, z)) continue;
+    const inPath = (x: number, z: number) => Math.abs(x) < 1.25 && z > 0.4 && z < 7.8;
+    // Grass in cracks and verges, weighted away from the street, hero lot and path.
+    for (const [x, z] of jitteredGrid({
+      seed: 77123,
+      minX: -46,
+      maxX: 46,
+      minZ: -29,
+      maxZ: 33,
+      cell: 2.65 / Math.sqrt(Math.max(0.5, density)),
+      jitter: 0.44,
+      keep: (px, pz, r) => !inStreet(px, pz) && !inLot(px, pz) && !inPath(px, pz) && r() < 0.88,
+    })) {
       tufts.push({
         p: [x, 0.012, z],
         r: [0, rng() * Math.PI * 2, 0],
@@ -457,10 +505,16 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         c: tuftPalette[Math.floor(rng() * tuftPalette.length)],
       });
     }
-    for (let i = 0; i < 230; i++) {
-      const x = (rng() - 0.5) * 92;
-      const z = (rng() - 0.5) * 60 + 2;
-      if (inStreet(x, z) || inLot(x, z)) continue;
+    for (const [x, z] of jitteredGrid({
+      seed: 88117,
+      minX: -46,
+      maxX: 46,
+      minZ: -28,
+      maxZ: 32,
+      cell: 4.2 / Math.sqrt(Math.max(0.5, density)),
+      jitter: 0.48,
+      keep: (px, pz, r) => !inStreet(px, pz) && !inLot(px, pz) && !inPath(px, pz) && r() < 0.58,
+    })) {
       const s = 0.05 + rng() * 0.18;
       rocks.push({
         p: [x, s * 0.5, z],
@@ -469,18 +523,22 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         c: rng() > 0.5 ? "#8A8E98" : "#6E7482",
       });
     }
-    // Stray bricks and small debris near the house fronts along the main street.
-    for (let i = 0; i < 110; i++) {
-      const lot = TOWN.lots[Math.floor(rng() * TOWN.lots.length)];
-      const nz = lot.rot === 0 ? 1 : -1;
-      const x = lot.x + (rng() - 0.5) * lot.w * 1.5;
-      const z = lot.z + nz * (lot.d * 0.5 + 0.4 + rng() * 3.4);
-      if (inStreet(x, z)) continue;
-      if (rng() > 0.45) {
+    // Debris clusters along kerbs and house-front strips (Poisson-disc keeps gaps).
+    for (const [x, z] of poissonScatter({
+      seed: 55119,
+      count: Math.round(150 * density),
+      minX: -45,
+      maxX: 45,
+      minZ: 1.2,
+      maxZ: 8.1,
+      minDist: 0.52,
+      keep: (px, pz) => ((pz > 1.22 && pz < 1.92) || (pz > 7.28 && pz < 8.0)) && !inPath(px, pz),
+    })) {
+      if (rng() > 0.46) {
         bricks.push({
           p: [x, 0.055, z],
-          r: [rng() * 0.4, rng() * Math.PI, rng() * 0.4],
-          s: [0.2, 0.1, 0.1],
+          r: [rng() * 0.35, rng() * Math.PI, rng() * 0.35],
+          s: [0.2 * (0.9 + rng() * 0.25), 0.1, 0.1],
           c: rng() > 0.5 ? "#A05A44" : "#8A4A3A",
         });
       } else {
@@ -492,6 +550,41 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         });
       }
     }
+
+    // ---- Street grammar: raised kerbs (existing strips), gutter drains, recessed
+    // manhole covers, sidewalk slab seams, bollards, utility poles + sagging wires.
+    for (const x of [-30, -14, 1.5, 17, 31]) {
+      manholes.push({ p: [x, 0.048, 4.55], s: 1, c: "#2A2D36" });
+    }
+    for (const z of [-24, -10, 1.5, 12]) {
+      manholes.push({ p: [-22.5, 0.05, z], s: 1, c: "#2A2D36" });
+    }
+    for (let x = -46; x <= 46; x += 2.3) {
+      for (const z of [1.86, 7.34]) {
+        seams.push({ p: [x, 0.06, z], s: [0.035, 0.012, 0.94], c: "#6E7068", r: [0, 0.02 * (rng() - 0.5), 0] });
+      }
+    }
+    for (let z = -38; z <= 14; z += 2.3) {
+      for (const x of [-25.54, -19.46]) {
+        seams.push({ p: [x, 0.06, z], s: [0.88, 0.012, 0.035], c: "#6E7068" });
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (const z of [2.55, 3.95, 5.35, 6.75]) {
+        bollards.push({ p: [side * 1.18, 0.45, z], s: [0.9 + rng() * 0.15, 1, 0.9 + rng() * 0.15], r: [0, rng() * Math.PI, (rng() - 0.5) * 0.02] });
+      }
+    }
+    const wireSpans: Array<{ a: [number, number, number]; b: [number, number, number]; sag?: number }> = [];
+    for (let x = -44; x <= 44; x += 14.75) {
+      utilityPoles.push({ p: [x, 1.95, 8.55], s: [1, 1.16, 1], r: [0, 0.03 * (rng() - 0.5), 0.012 * (rng() - 0.5)], c: "#3A2E24" });
+      poleArms.push({ p: [x, 3.32, 8.55], s: [1.25, 0.08, 0.1], c: "#3A2E24", r: [0, 0, 0.01 * (rng() - 0.5)] });
+      if (x + 14.75 <= 44) {
+        wireSpans.push({ a: [x - 0.5, 3.32, 8.55], b: [x + 14.25, 3.32, 8.55], sag: 0.72 + rng() * 0.2 });
+        wireSpans.push({ a: [x + 0.5, 3.28, 8.55], b: [x + 15.25, 3.28, 8.55], sag: 0.9 + rng() * 0.25 });
+      }
+    }
+    const catenary = buildCatenaryGeometry(wireSpans, 0);
+
     // Space-colonised bare trees: 4 seeded variants, scattered in the outer blocks.
     const variants = [growTree(411, 3.4, 4), growTree(523, 4.0, 4), growTree(637, 3.0, 3), growTree(749, 4.4, 5)];
     const treeSpots: Array<[number, number, number, number]> = [
@@ -506,7 +599,6 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       for (const sg of variants[vi]) {
         const a = sg.a.clone().multiplyScalar(ts);
         const b = sg.b.clone().multiplyScalar(ts);
-        // rotate around Y by a per-tree angle (ts) for variety
         const ra = new THREE.Vector3(a.x * ca - a.z * sa, a.y, a.x * sa + a.z * ca).add(new THREE.Vector3(tx, 0, tz));
         const rb = new THREE.Vector3(b.x * ca - b.z * sa, b.y, b.x * sa + b.z * ca).add(new THREE.Vector3(tx, 0, tz));
         const dir = rb.clone().sub(ra);
@@ -520,10 +612,12 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
 
     return {
       bodies, roofs, trims, chimneys, doors, panes, frames, posts,
-      pickets, fenceRails, fencePosts, trunks, leaves, pineTiers, poles, globes,
+      pickets, fenceRails, fencePosts, trunks, leaves, leafCards, pineTiers, poles, globes,
+      bays, plinths, cornices, doorCasings, sills, recesses, pipes, vents,
+      poleArms, utilityPoles, manholes, bollards, seams, catenary,
       tufts, rocks, bricks, debris, deadTrees,
     };
-  }, []);
+  }, [quality]);
 
   // ---- Glowing amber boot prints walking from the street to the porch
   const printZs = [5.9, 5.25, 4.6, 3.95, 3.3, 2.65, 2.0, 1.35, 0.75];
@@ -548,16 +642,26 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
 
       {/* Sky layers: three drifting cloud shells + concentric horizon ridges */}
       <CloudSky mood={MOODS.town_swoop} frame={frame} />
-      <HorizonRings mood={MOODS.town_swoop} y={-0.6} seed={9} radii={[[70, 108, 9, 24, MOODS.town_swoop.ridgeColor], [110, 160, 16, 36, MOODS.town_swoop.ridgeColor], [162, 228, 24, 54, MOODS.town_swoop.ridgeFar]]} />
+      {terrainMode !== "off" && (
+        <HorizonRings mood={MOODS.town_swoop} y={-0.6} seed={9} radii={[[70, 108, 9, 24, MOODS.town_swoop.ridgeColor], [110, 160, 16, 36, MOODS.town_swoop.ridgeColor], [162, 228, 24, 54, MOODS.town_swoop.ridgeFar]]} />
+      )}
 
-      {/* Terrain clipmap: dense inner disc + two coarser concentric rings */}
-      <mesh geometry={terrainGeos.near} material={terrainMat} receiveShadow />
-      <mesh geometry={terrainGeos.mid} material={terrainMat} receiveShadow />
-      <mesh geometry={terrainGeos.far} material={terrainMat} receiveShadow />
+      {/* Terrain: clipmap = camera-snapped dense inner grid + concentric coarse rings;
+          skirt / off = hero ground plane only with horizon rings for depth. */}
+      <group position={terrainMode === "clipmap" ? [ox, 0, oz] : [0, 0, 0]}>
+        <mesh geometry={terrainGeos.near} material={terrainMat} receiveShadow />
+        {terrainMode === "clipmap" && (
+          <>
+            <mesh geometry={terrainGeos.mid} material={terrainMat} receiveShadow />
+            <mesh geometry={terrainGeos.far} material={terrainMat} receiveShadow />
+          </>
+        )}
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 2]} receiveShadow>
         <planeGeometry args={[96, 74]} />
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
+      <GroundMist mood={MOODS.town_swoop} y={0.06} area={170} opacity={0.78} seed={12} />
 
       {/* Winding cobblestone streets + continuous sidewalks and kerbs */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 4.6]} receiveShadow>
@@ -587,28 +691,45 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
         </mesh>
       ))}
 
-      {/* Instanced town */}
+      {/* Instanced town (batched by material/geometry) */}
       <Instanced geo={geos.box} mat={mats.body} items={town.bodies} />
-      <Instanced geo={geos.roof} mat={mats.roof} items={town.roofs} />
+      <Instanced geo={geos.box} mat={mats.body} items={town.bays} />
+      <Instanced geo={geos.box} mat={mats.roof} items={town.roofs} />
       <Instanced geo={geos.box} mat={mats.trim} items={town.trims} shadow={false} />
       <Instanced geo={geos.box} mat={mats.body} items={town.chimneys} />
       <Instanced geo={geos.box} mat={mats.trim} items={town.posts} />
       <Instanced geo={geos.box} mat={mats.body} items={town.doors} shadow={false} />
       <Instanced geo={geos.pane} mat={mats.pane} items={town.panes} shadow={false} />
       <Instanced geo={geos.box} mat={mats.frame} items={town.frames} shadow={false} />
-      <Instanced geo={geos.picket} mat={mats.picket} items={town.pickets} />
+      <Instanced geo={geos.box} mat={mats.body} items={town.plinths} />
+      <Instanced geo={geos.box} mat={mats.trim} items={town.cornices} shadow={false} />
+      <Instanced geo={geos.box} mat={mats.trim} items={town.doorCasings} shadow={false} />
+      <Instanced geo={geos.box} mat={mats.trim} items={town.sills} shadow={false} />
+      <Instanced geo={geos.box} mat={mats.pole} items={town.recesses} shadow={false} />
+      <Instanced geo={geos.pole} mat={mats.pole} items={town.pipes} />
+      <Instanced geo={geos.box} mat={mats.pole} items={town.vents} shadow={false} />
+      <Instanced geo={geos.picket} mat={mats.picket} items={town.pickets} vary={{ tilt: 2.5, scale: 0.06, tint: 0.08, seed: 31 }} />
       <Instanced geo={geos.box} mat={mats.fence} items={town.fenceRails} shadow={false} />
-      <Instanced geo={geos.box} mat={mats.fence} items={town.fencePosts} />
+      <Instanced geo={geos.box} mat={mats.fence} items={town.fencePosts} vary={{ tilt: 1.5, scale: 0.04, seed: 37 }} />
       <Instanced geo={geos.trunk} mat={mats.trunk} items={town.trunks} />
-      <Instanced geo={geos.sphere} mat={mats.leaf} items={town.leaves} />
-      <Instanced geo={geos.cone} mat={mats.pine} items={town.pineTiers} />
-      <Instanced geo={geos.pole} mat={mats.pole} items={town.poles} />
+      <Instanced geo={geos.sphere} mat={mats.leaf} items={town.leaves} vary={{ tilt: 5, scale: 0.1, tint: 0.12, seed: 43 }} />
+      <Instanced geo={geos.leafCard} mat={mats.leaf} items={town.leafCards} shadow={false} vary={{ tilt: 12, scale: 0.22, tint: 0.18, seed: 47 }} />
+      <Instanced geo={geos.cone} mat={mats.pine} items={town.pineTiers} vary={{ tilt: 2, scale: 0.06, tint: 0.1, seed: 51 }} />
+      <Instanced geo={geos.pole} mat={mats.pole} items={town.poles} contact={{ size: 1.5, opacity: 0.25 }} />
       <Instanced geo={geos.globe} mat={mats.globe} items={town.globes} shadow={false} />
+      <Instanced geo={geos.pole} mat={mats.pole} items={town.utilityPoles} contact={{ size: 1.8, opacity: 0.28 }} />
+      <Instanced geo={geos.box} mat={mats.pole} items={town.poleArms} shadow={false} />
+      <Instanced geo={geos.manhole} mat={mats.pole} items={town.manholes} shadow={false} />
+      <Instanced geo={geos.bollard} mat={mats.pole} items={town.bollards} contact={{ size: 2.4, opacity: 0.28 }} />
+      <Instanced geo={geos.seam} mat={mats.trim} items={town.seams} shadow={false} />
+      <lineSegments geometry={town.catenary} frustumCulled={false}>
+        <lineBasicMaterial color="#171A24" transparent opacity={0.9} />
+      </lineSegments>
       {/* Seeded detail scatter: grass tufts, stones, stray bricks, debris, bare trees */}
-      <Instanced geo={geos.tuft} mat={mats.tuft} items={town.tufts} shadow={false} />
-      <Instanced geo={geos.rock} mat={mats.rock} items={town.rocks} shadow={false} />
-      <Instanced geo={geos.box} mat={mats.brick} items={town.bricks} shadow={false} />
-      <Instanced geo={geos.box} mat={mats.debris} items={town.debris} shadow={false} />
+      <Instanced geo={geos.tuft} mat={mats.tuft} items={town.tufts} shadow={false} vary={{ tilt: 3, scale: 0.1, seed: 61 }} />
+      <Instanced geo={geos.rock} mat={mats.rock} items={town.rocks} shadow={false} vary={{ yaw: false, tilt: 6, scale: 0.16, tint: 0.1, seed: 67 }} />
+      <Instanced geo={geos.box} mat={mats.brick} items={town.bricks} shadow={false} vary={{ yaw: false, tilt: 5, scale: 0.12, tint: 0.12, seed: 71 }} />
+      <Instanced geo={geos.box} mat={mats.debris} items={town.debris} shadow={false} vary={{ yaw: false, tilt: 6, scale: 0.12, tint: 0.1, seed: 73 }} />
       <Instanced geo={geos.trunk} mat={mats.trunk} items={town.deadTrees} shadow={false} />
 
       {/* Lamp halos + soft warm ground glow pools along the hero stretch (no hard spots) */}
@@ -717,12 +838,12 @@ export const TownSwoop: React.FC<{ frame: number }> = ({ frame }) => {
       )}
 
       {/* Drifting autumn leaves + faint golden dust inside the lamp beams */}
-      <Drift frame={frame} center={[0, 1.6, 5]} area={[40, 0, 20]} yRange={[0.3, 6]} count={34} seed={9} fall={0.35} sway={1.6} size={0.07} color="#C87A3A" opacity={0.55} additive={false} shape="leaf" />
-      <Drift frame={frame} center={[0, 1.8, 2.6]} area={[18, 0, 5]} yRange={[0.3, 3.4]} count={26} seed={21} fall={0.12} sway={0.5} size={0.022} color="#FFC27A" opacity={0.3} additive />
+      <Drift frame={frame} center={[0, 1.6, 5]} area={[40, 0, 20]} yRange={[0.3, 6]} count={Math.round(34 * quality.particleDensity)} seed={9} fall={0.35} sway={1.6} size={0.07} color="#C87A3A" opacity={0.55} additive={false} shape="leaf" />
+      <Drift frame={frame} center={[0, 1.8, 2.6]} area={[18, 0, 5]} yRange={[0.3, 3.4]} count={Math.round(26 * quality.particleDensity)} seed={21} fall={0.12} sway={0.5} size={0.022} color="#FFC27A" opacity={0.3} additive />
 
       {/* Lighting: cool moon key + lifted indigo fill + warm practicals */}
       <hemisphereLight color="#5A72C0" groundColor="#3A2E3A" intensity={0.82} />
-      <directionalLight position={[24, 34, -40]} color="#9FB6FF" intensity={1.5} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} shadow-camera-far={110} />
+      <directionalLight position={[24, 34, -40]} color="#9FB6FF" intensity={1.5} />
       <directionalLight position={[-18, 12, 26]} color="#FFB878" intensity={0.55} />
       <pointLight position={[0.4, 3.0, -1.2]} color="#FFC27A" intensity={3.4} distance={12} decay={2} />
     </group>

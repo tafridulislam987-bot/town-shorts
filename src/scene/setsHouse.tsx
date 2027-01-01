@@ -5,7 +5,8 @@ import type { Shot } from "./shots";
 import { Baseboard, DoorFrame, DressedCharacter, FramedArt, RESIDENT_DEF, SwitchPlate } from "./actors";
 import { BareFoot, BootPrint, BranchTree, ContactShadow, Drift, Glow, LightShaft, WindowPane, type V3 } from "./world";
 import { pbrProps } from "./pbr";
-import { CloudSky, HorizonRings, MOODS } from "./atmosphere";
+import { CloudSky, GroundMist, HorizonRings, MOODS } from "./atmosphere";
+import { RoomTrim } from "./architecture";
 import {
   makeConcreteTexture,
   makePlasterTexture,
@@ -32,6 +33,7 @@ export const HallwayIntro: React.FC<SceneProps> = ({ shot, progress }) => {
   return (
     <group>
       <color attach="background" args={["#080D1E"]} />
+      <RoomTrim width={2.8} length={8.2} center={[0, -1]} height={CEIL} seed={11} />
       {/* floor, ceiling, walls */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -1]} receiveShadow>
         <planeGeometry args={[2.8, 8.2]} />
@@ -138,6 +140,7 @@ export const KitchenFridge: React.FC<SceneProps> = ({ shot, progress }) => {
   return (
     <group>
       <color attach="background" args={["#0A1022"]} />
+      <RoomTrim width={5.4} length={6.2} center={[0, 0.7]} height={CEIL} seed={17} />
       {/* tiled floor + walls */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.7]} receiveShadow>
         <planeGeometry args={[5.4, 6.2]} />
@@ -391,6 +394,7 @@ export const PorchNight: React.FC<SceneProps> = ({ frame, shot, progress }) => {
       {/* drifting night cloud shells + indigo ridge rings for deep parallax */}
       <CloudSky mood={porchNightMood} frame={frame} horizon={-2} scale={0.82} />
       <HorizonRings mood={porchNightMood} y={-0.3} seed={23} radii={[[28, 40, 3, 9, porchNightMood.ridgeColor], [40, 54, 6, 15, porchNightMood.ridgeFar], [56, 70, 9, 22, porchNightMood.ridgeFar]]} />
+      <GroundMist mood={porchNightMood} y={-0.055} area={76} opacity={0.78} seed={31} />
       <mesh position={[10, 16, -34]}>
         <sphereGeometry args={[1.5, 16, 12]} />
         <meshBasicMaterial color="#EAF0FF" toneMapped={false} />
